@@ -10,13 +10,14 @@ import { lineDiff } from './helpers/linediff.mjs';
 const at = (...p) => fileURLToPath(new URL(`../${p.join('/')}`, import.meta.url));
 
 const SKILLS = [
+  'bug-to-task', 'findings-triage',
   'next-task', 'next-task-batch', 'next-task-beads', 'next-task-branch', 'next-task-code',
   'next-task-deps', 'next-task-e2e', 'next-task-findings', 'next-task-finish', 'next-task-implement',
   'next-task-plan', 'next-task-review', 'next-task-test', 'next-task-write-tests',
-  'pr-review', 'text-to-task', 'watch-ci',
+  'pr-review', 'retro', 'text-to-task', 'watch-ci',
 ];
 // Skills written for wavework itself: no Shipir source, so no golden diff.
-const NATIVE = ['pr-review'];
+const NATIVE = ['bug-to-task', 'findings-triage', 'pr-review', 'retro'];
 const PORTED = SKILLS.filter((s) => !NATIVE.includes(s));
 const template = (skill) => readFileSync(at('templates', 'skills', skill, 'SKILL.md'), 'utf8');
 
@@ -278,4 +279,76 @@ test('pr-review: paths are literal (no shell variables across Bash calls), clean
   assert.doesNotMatch(out, /\$WT|\$MAIN/);
   assert.match(out, /`git -C <MAIN> worktree remove <WT>` \(never `--force`\)/);
   assert.match(out, /red-green-check\.sh <WT> <fork-point>`[^\n]*git merge-base origin\/<base> HEAD/);
+});
+
+// ---------- planning helpers: council, bug-to-task, retro, findings-triage ----------
+
+const ADVISED = ['text-to-task', 'bug-to-task', 'retro', 'findings-triage'];
+
+test('planning helper skills start their sub-agents on models.advisors (default sonnet), and follow an override', () => {
+  for (const skill of ADVISED) {
+    assert.match(rendered(skill, minimalContext), /`model: "sonnet"`/, `${skill} does not pass the advisors model`);
+  }
+  const haiku = buildContext(validateConfig({ ...minimalRaw, dashboard: { enabled: false }, models: { advisors: 'haiku' } }));
+  for (const skill of ADVISED) {
+    const out = rendered(skill, haiku);
+    assert.match(out, /`model: "haiku"`/, `${skill} ignores models.advisors`);
+    assert.doesNotMatch(out, /`model: "sonnet"`/);
+  }
+});
+
+test('planning helper skills check the planning model first', () => {
+  for (const skill of ['bug-to-task', 'retro', 'findings-triage']) {
+    assert.match(rendered(skill, minimalContext), /isn't on `opus`, say so and suggest `\/model opus`/, skill);
+  }
+});
+
+test('text-to-task: the council runs between the scope check and the breakdown, seats in parallel and independent', () => {
+  const out = rendered('text-to-task', minimalContext);
+  const order = ['## 2. Scope check', '## 3. Council', '## 4. Break it down', '## 5. Create', '## 6. Report'];
+  const at = order.map((s) => out.indexOf(s));
+  assert.ok(at.every((i) => i >= 0), `missing section: ${order[at.indexOf(-1)]}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  for (const seat of ['Architect', 'Skeptic', 'Test critic']) assert.match(out, new RegExp(`\\| ${seat} \\|`));
+  assert.match(out, /--council/);
+  assert.match(out, /--no-council/);
+  assert.match(out, /in one message/);
+  assert.match(out, /Never paste one seat's answer into another seat's prompt/);
+  assert.match(out, /Read-only: no Edit\/Write, no `bd` writes/);
+});
+
+test('bug-to-task: reproduces in a throwaway worktree, never commits it, and files one bug carrying the test', () => {
+  const out = rendered('bug-to-task', minimalContext);
+  assert.match(out, /worktree add --detach <WT> origin\/main/);
+  assert.match(out, /Nothing in `<WT>` is ever committed or pushed/);
+  assert.match(out, /`git -C <MAIN> worktree remove <WT>` \(never `--force`\)/);
+  assert.doesNotMatch(out, /\$WT|\$MAIN/);
+  assert.match(out, /REPRO: REPRODUCED \| NOT REPRODUCED/);
+  assert.match(out, /-t bug/);
+  assert.match(out, /The reproduction test from the description is added/);
+  assert.match(out, /`\/next-task-beads <id>`/);
+  assert.match(out, /Never fix the bug here/);
+});
+
+test('retro: reads the run store only with the dashboard, proposes only for repeated patterns and never edits managed files', () => {
+  const on = rendered('retro', dashboardContext);
+  assert.match(on, /pipeline-runs\/<run-id>\//);
+  const off = rendered('retro', minimalContext);
+  assert.doesNotMatch(off, /pipeline-runs|dashboard/);
+  assert.match(off, /there are no run records/);
+  assert.match(off, /happened at least twice/);
+  assert.match(off, /Never edit the files wavework manages/);
+  assert.match(off, /AskUserQuestion \(multiSelect\)/);
+});
+
+test('findings-triage: checks against origin, never closes security findings as stale, never closes category epics', () => {
+  const out = rendered('findings-triage', minimalContext);
+  assert.match(out, /git show origin\/main:<path>/);
+  for (const v of ['VALID', 'FIXED', 'STALE', 'DUPLICATE <id>', 'RECATEGORIZE <slug>', 'REPRIORITIZE <0-4>', 'NOT RUNNABLE']) {
+    assert.ok(out.includes(`- ${v}:`), `missing verdict ${v}`);
+  }
+  assert.match(out, /never closed as STALE/);
+  assert.match(out, /Never close a category epic/);
+  assert.match(out, /"Apply all"/);
+  assert.match(out, /four/);
 });
