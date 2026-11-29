@@ -23,6 +23,7 @@ Minimal valid config:
 | `checks` | array of areas, at least one | yes | none |
 | `models.planning` | string | no | `"opus"` |
 | `models.orchestration` | string | no | `"opus"` |
+| `models.advisors` | string | no | `"sonnet"` |
 | `models.implementers.default` | string | no | `"sonnet"` |
 | `models.implementers.rules` | map model name to text | no | haiku and sonnet rules (see `DEFAULTS` in `src/config.mjs`) |
 | `tracker.kind` | `"beads"` | no | `"beads"` |
@@ -71,7 +72,7 @@ One entry per area of the codebase with its own test commands. Area names must b
 
 ### `models`
 
-Which model each role uses (Claude Code model aliases such as `opus`, `sonnet`, `haiku`). `implementers.default` is used when no rule picks another; `implementers.rules` maps a model name to the text that says when to use it. Example:
+Which model each role uses (Claude Code model aliases such as `opus`, `sonnet`, `haiku`). `planning` runs `/text-to-task`, `/bug-to-task`, `/retro` and `/findings-triage`; `orchestration` runs `/next-task*`. `advisors` is the model of the read-only helper sub-agents those planning skills start: the council seats of `/text-to-task`, the reproducer of `/bug-to-task` (it writes only a test, in a throwaway worktree), the analyst of `/retro` and the checkers of `/findings-triage`; it is passed as the Agent tool's `model`. `implementers.default` is used when no rule picks another; `implementers.rules` maps a model name to the text that says when to use it. Example:
 
 ```json
 "implementers": { "default": "sonnet", "rules": { "haiku": "Small, low-risk changes only." } }

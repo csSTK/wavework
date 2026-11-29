@@ -33,6 +33,7 @@ test('minimal config gets all defaults', () => {
   assert.equal(c.worktree.branchPattern, '{prefix}/{unit}-{slug}');
   assert.equal(c.models.planning, 'opus');
   assert.equal(c.models.orchestration, 'opus');
+  assert.equal(c.models.advisors, 'sonnet');
   assert.equal(c.models.implementers.default, 'sonnet');
   assert.deepEqual(c.tracker, { kind: 'beads' });
   assert.equal(c.attribution.allowAiTrailer, false);
@@ -52,6 +53,11 @@ test('full config round-trips unchanged', () => {
     readFileSync(fileURLToPath(new URL('../examples/shipir.wavework.json', import.meta.url)), 'utf8'),
   );
   assert.deepEqual(validateConfig(full), full);
+});
+
+test('models.advisors can be overridden and must be a non-empty string', () => {
+  assert.equal(validateConfig(minimal({ models: { advisors: 'haiku' } })).models.advisors, 'haiku');
+  assert.match(errorOf(minimal({ models: { advisors: '' } })), /models\.advisors: expected a non-empty string/);
 });
 
 test('partial nested objects get their missing fields filled', () => {

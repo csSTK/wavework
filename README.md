@@ -47,7 +47,7 @@ For each file `init` would write that already exists: identical content is kept 
 
 `init` writes:
 
-- `.claude/skills/`: the 17 skills (`next-task`, `next-task-*`, `pr-review`, `text-to-task`, `watch-ci`)
+- `.claude/skills/`: the 20 skills (`next-task`, `next-task-*`, `text-to-task`, `bug-to-task`, `findings-triage`, `retro`, `pr-review`, `watch-ci`)
 - `.claude/agents/implementer-<model>.md`: one implementer agent per model in the config (the default config gives `implementer-sonnet` and `implementer-haiku`)
 - `.claude/scripts/red-green-check.sh` and its test, plus `.claude/scripts/code-map-check.mjs` with a folder code map
 - `.claude/wavework/dashboard/`: the pipeline dashboard (with `dashboard.enabled`, the default)
@@ -64,7 +64,10 @@ Start these from Claude Code:
 - `/next-task <epic-id>`: implements a whole beads epic end to end and pushes it to the base branch.
 - `/next-task-beads <id> [<id> ...]`: the same for individual beads (tasks, bugs, chores, findings), without an epic.
 - `/next-task-batch <epic-id> <epic-id> ...`: runs `/next-task` for several epics one after another, ordered by their dependencies, and watches CI once at the end.
-- `/text-to-task`: turns a free-text feature request into an epic with child tasks, asking questions first when the request is too vague.
+- `/text-to-task`: turns a free-text feature request into an epic with child tasks, asking questions first when the request is too vague. For large requests (or with `--council`) a council of three independent sub-agents (architect, skeptic, test critic) critiques the breakdown before any bead is created; `--no-council` skips it.
+- `/bug-to-task`: turns a bug report into one bug bead that carries a reproduction test, written by a sub-agent in a throwaway worktree and proven to fail on the base branch. `/next-task-beads <id>` then starts from that red test.
+- `/findings-triage`: checks the open findings against the base branch and proposes closing the fixed, stale and duplicate ones and fixing categories and priorities; applies only what you approve.
+- `/retro`: looks at recent runs (review must-fixes, blocked children, flakes, findings) and turns problems that repeat into proposed CLAUDE.md rules, review lens checklists or model rules; applies only what you pick.
 - `/watch-ci`: reports the GitHub Actions result for the current commit, branch or run, read-only.
 - `/pr-review [<pr>]`: reviews a pull request for bugs and suggests fixes, rebases it if needed, runs every area's full test suite, fixes failures the PR caused, posts a summary comment and merges only after you pick a merge option. Claude uses it whenever you ask it to merge a PR.
 
@@ -72,7 +75,7 @@ The other `next-task-*` skills are steps that these commands use; you do not sta
 
 ## Configuration
 
-The configuration is `.claude/wavework.json`. It names the base branch, the test commands of each area of the codebase and the model per role. The required fields are `baseBranch` and `checks`:
+The configuration is `.claude/wavework.json`. It names the base branch, the test commands of each area of the codebase and the model per role (`models.advisors`, default `sonnet`, is the model of the helper sub-agents that the council, `/bug-to-task`, `/retro` and `/findings-triage` start). The required fields are `baseBranch` and `checks`:
 
 ```json
 {
