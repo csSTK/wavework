@@ -10,11 +10,15 @@ import { lineDiff } from './helpers/linediff.mjs';
 const at = (...p) => fileURLToPath(new URL(`../${p.join('/')}`, import.meta.url));
 
 const SKILLS = [
+  'bug-to-task', 'findings-triage',
   'next-task', 'next-task-batch', 'next-task-beads', 'next-task-branch', 'next-task-code',
   'next-task-deps', 'next-task-e2e', 'next-task-findings', 'next-task-finish', 'next-task-implement',
   'next-task-plan', 'next-task-review', 'next-task-test', 'next-task-write-tests',
-  'text-to-task', 'watch-ci',
+  'pr-review', 'retro', 'text-to-task', 'watch-ci',
 ];
+// Skills written for wavework itself: no Shipir source, so no golden diff.
+const NATIVE = ['bug-to-task', 'findings-triage', 'pr-review', 'retro'];
+const PORTED = SKILLS.filter((s) => !NATIVE.includes(s));
 const template = (skill) => readFileSync(at('templates', 'skills', skill, 'SKILL.md'), 'utf8');
 
 // The pre-0.2 Shipir config (single-file code map): the golden diffs record the file layout.
@@ -38,13 +42,13 @@ test('every skill has a template and no unknown skill sneaks in', () => {
 });
 
 test('templates and golden sources use LF line endings', () => {
-  for (const s of SKILLS) {
-    assert.ok(!template(s).includes('\r'), `${s} template has CR`);
+  for (const s of SKILLS) assert.ok(!template(s).includes('\r'), `${s} template has CR`);
+  for (const s of PORTED) {
     assert.ok(!readFileSync(at('test', 'golden', 'shipir-source', `${s}.md`), 'utf8').includes('\r'), `${s} source has CR`);
   }
 });
 
-for (const skill of SKILLS) {
+for (const skill of PORTED) {
   test(`golden: ${skill} rendered with the Shipir config differs from the Shipir skill only as recorded`, () => {
     const rendered = render(template(skill), shipirContext, skill);
     assert.ok(!rendered.includes('\r'));
@@ -58,7 +62,7 @@ for (const skill of SKILLS) {
 
 test('porting.md documents every skill whose output differs from Shipir', () => {
   const doc = readFileSync(at('docs', 'porting.md'), 'utf8');
-  for (const skill of SKILLS) {
+  for (const skill of PORTED) {
     const diff = readFileSync(at('test', 'golden', 'shipir-diff', `${skill}.diff`), 'utf8');
     if (diff !== '') assert.match(doc, new RegExp(`^## ${skill}$`, 'm'), `docs/porting.md lacks "## ${skill}"`);
   }
@@ -226,3 +230,125 @@ for (const skill of SKILLS) {
     assert.doesNotMatch(out, /(^|[^`])``([^`]|$)/);
   });
 }
+
+// ---------- pr-review ----------
+
+test('pr-review: triggers on merge requests and never merges without the user picking a merge option', () => {
+  const out = rendered('pr-review', minimalContext);
+  assert.match(out, /^description: [^\n]*whenever the user asks to merge a pull request/m);
+  assert.match(out, /Merging is not authorized by the request itself/);
+  assert.match(out, /Only after the user picks a method: `gh pr merge <n>/);
+  assert.match(out, /"Don't merge"/);
+  assert.match(out, /Never `gh pr merge --admin` or `--auto`/);
+});
+
+test('pr-review: runs the full command of every area, and e2e only when configured', () => {
+  const two = validateConfig({
+    baseBranch: 'main',
+    dashboard: { enabled: false },
+    checks: [
+      { name: 'api', dir: 'api', whenPaths: ['api/'], focused: 'a', full: 'mvn verify' },
+      { name: 'web', dir: 'web', whenPaths: ['web/'], focused: 'w', full: 'pnpm test', e2e: 'pnpm e2e' },
+    ],
+  });
+  const out = rendered('pr-review', buildContext(two));
+  const suite = out.slice(out.indexOf('## Whole test suite'), out.indexOf('## Report'));
+  assert.match(suite, /- `api`: `mvn verify`\n- `web`: `pnpm test`/);
+  assert.match(suite, /- `web`: `pnpm e2e`/);
+  assert.doesNotMatch(rendered('pr-review', minimalContext), /e2e command/);
+});
+
+test('pr-review: review, rebase, test-fix and comment steps are all there, in order', () => {
+  const out = rendered('pr-review', minimalContext);
+  const order = ['**Review for bugs.**', '**Bugs found: suggest', '**Rebase if needed.**', '**Whole test suite.**', '**Fix test failures.**', '**Summary comment:**', '**Ask before merging.**'];
+  const at = order.map((s) => out.indexOf(s));
+  assert.ok(at.every((i) => i >= 0), `missing step: ${order[at.indexOf(-1)]}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  assert.match(out, /--force-with-lease=<headRef>:<old-head>/);
+  assert.match(out, /never delete, skip or weaken a test/);
+});
+
+test('pr-review: attribution rule follows the config', () => {
+  assert.match(rendered('pr-review', minimalContext), /never add attribution lines/);
+  const allowed = buildContext(validateConfig({ ...minimalRaw, dashboard: { enabled: false }, attribution: { allowAiTrailer: true } }));
+  assert.doesNotMatch(rendered('pr-review', allowed), /attribution/);
+});
+
+test('pr-review: paths are literal (no shell variables across Bash calls), cleanup runs from the main repo, red-green uses the fork point', () => {
+  const out = rendered('pr-review', minimalContext);
+  assert.doesNotMatch(out, /\$WT|\$MAIN/);
+  assert.match(out, /`git -C <MAIN> worktree remove <WT>` \(never `--force`\)/);
+  assert.match(out, /red-green-check\.sh <WT> <fork-point>`[^\n]*git merge-base origin\/<base> HEAD/);
+});
+
+// ---------- planning helpers: council, bug-to-task, retro, findings-triage ----------
+
+const ADVISED = ['text-to-task', 'bug-to-task', 'retro', 'findings-triage'];
+
+test('planning helper skills start their sub-agents on models.advisors (default sonnet), and follow an override', () => {
+  for (const skill of ADVISED) {
+    assert.match(rendered(skill, minimalContext), /`model: "sonnet"`/, `${skill} does not pass the advisors model`);
+  }
+  const haiku = buildContext(validateConfig({ ...minimalRaw, dashboard: { enabled: false }, models: { advisors: 'haiku' } }));
+  for (const skill of ADVISED) {
+    const out = rendered(skill, haiku);
+    assert.match(out, /`model: "haiku"`/, `${skill} ignores models.advisors`);
+    assert.doesNotMatch(out, /`model: "sonnet"`/);
+  }
+});
+
+test('planning helper skills check the planning model first', () => {
+  for (const skill of ['bug-to-task', 'retro', 'findings-triage']) {
+    assert.match(rendered(skill, minimalContext), /isn't on `opus`, say so and suggest `\/model opus`/, skill);
+  }
+});
+
+test('text-to-task: the council runs between the scope check and the breakdown, seats in parallel and independent', () => {
+  const out = rendered('text-to-task', minimalContext);
+  const order = ['## 2. Scope check', '## 3. Council', '## 4. Break it down', '## 5. Create', '## 6. Report'];
+  const at = order.map((s) => out.indexOf(s));
+  assert.ok(at.every((i) => i >= 0), `missing section: ${order[at.indexOf(-1)]}`);
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  for (const seat of ['Architect', 'Skeptic', 'Test critic']) assert.match(out, new RegExp(`\\| ${seat} \\|`));
+  assert.match(out, /--council/);
+  assert.match(out, /--no-council/);
+  assert.match(out, /in one message/);
+  assert.match(out, /Never paste one seat's answer into another seat's prompt/);
+  assert.match(out, /Read-only: no Edit\/Write, no `bd` writes/);
+});
+
+test('bug-to-task: reproduces in a throwaway worktree, never commits it, and files one bug carrying the test', () => {
+  const out = rendered('bug-to-task', minimalContext);
+  assert.match(out, /worktree add --detach <WT> origin\/main/);
+  assert.match(out, /Nothing in `<WT>` is ever committed or pushed/);
+  assert.match(out, /`git -C <MAIN> worktree remove <WT>` \(never `--force`\)/);
+  assert.doesNotMatch(out, /\$WT|\$MAIN/);
+  assert.match(out, /REPRO: REPRODUCED \| NOT REPRODUCED/);
+  assert.match(out, /-t bug/);
+  assert.match(out, /The reproduction test from the description is added/);
+  assert.match(out, /`\/next-task-beads <id>`/);
+  assert.match(out, /Never fix the bug here/);
+});
+
+test('retro: reads the run store only with the dashboard, proposes only for repeated patterns and never edits managed files', () => {
+  const on = rendered('retro', dashboardContext);
+  assert.match(on, /pipeline-runs\/<run-id>\//);
+  const off = rendered('retro', minimalContext);
+  assert.doesNotMatch(off, /pipeline-runs|dashboard/);
+  assert.match(off, /there are no run records/);
+  assert.match(off, /happened at least twice/);
+  assert.match(off, /Never edit the files wavework manages/);
+  assert.match(off, /AskUserQuestion \(multiSelect\)/);
+});
+
+test('findings-triage: checks against origin, never closes security findings as stale, never closes category epics', () => {
+  const out = rendered('findings-triage', minimalContext);
+  assert.match(out, /git show origin\/main:<path>/);
+  for (const v of ['VALID', 'FIXED', 'STALE', 'DUPLICATE <id>', 'RECATEGORIZE <slug>', 'REPRIORITIZE <0-4>', 'NOT RUNNABLE']) {
+    assert.ok(out.includes(`- ${v}:`), `missing verdict ${v}`);
+  }
+  assert.match(out, /never closed as STALE/);
+  assert.match(out, /Never close a category epic/);
+  assert.match(out, /"Apply all"/);
+  assert.match(out, /four/);
+});

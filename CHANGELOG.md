@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-29
+
+### Added
+
+- **Council in `/text-to-task`.** A new step between the scope check and the breakdown: three independent, read-only sub-agents (Architect: simplest breakdown; Skeptic: risks and their mitigations; Test critic: testable criteria and the tests that prove them) run in parallel without seeing each other's answers, then the planner merges them and asks the user about real disagreements. Runs for large requests (4 or more children, more than one area, or security/architecture rules touched), always with `--council`, never with `--no-council`.
+- **`/bug-to-task`**: turns a bug report into one bug bead with a reproduction test. A sub-agent writes the smallest test that fails on `origin/<base>` for the reported reason, in a throwaway detached worktree that is removed afterwards; the bead carries the test code and makes "the reproduction test passes" its first acceptance criterion. Checks for duplicates and the closed bead or commit behind a regression first.
+- **`/findings-triage`**: checker sub-agents go through the open findings under the standing findings epics and check each against `origin/<base>` (valid, fixed, stale, duplicate, wrong category or priority, not runnable). One proposal table; only approved rows are applied. Security and priority 0–1 findings are only closed as fixed with a checked commit.
+- **`/retro`**: an analyst sub-agent summarizes recent runs (the dashboard's run records when enabled, plus blocked children, review rounds, spec must-fixes, red-green exceptions, flakes and findings); problems that happened at least twice become proposals for CLAUDE.md, `review.lenses` or model rules, applied only when the user picks them. Never edits files wavework manages.
+- `models.advisors` (default `sonnet`): the model of those helper sub-agents, passed as the Agent tool's `model`.
+
+## [0.6.0] - 2026-11-26
+
+### Added
+
+- **`/pr-review`** skill, used whenever the user asks to merge a pull request: reviews the PR with the branch-review lenses (each must-fix with a suggested fix, applied only on a yes), rebases it onto its base when it is behind, runs the full command of every area (and e2e), fixes failures the PR caused (failures that also happen on the base are filed as findings instead), pushes with a lease, waits for CI, posts one summary comment, and merges only after the user picks a merge method. Never `--admin` or `--auto`; fork PRs are reviewed and tested but never pushed to.
+
 ## [0.5.0] - 2026-11-22
 
 ### Added
@@ -114,7 +130,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pipeline dashboard: `init`/`update` install the recorder, hooks, server and UI into `.claude/wavework/dashboard/` (committed, works in worktrees without `node_modules`) and register its `SessionStart`/`SubagentStop` hooks while `dashboard.enabled`; `dashboard.port` and `dashboard.tokensFile` in the config; `wavework dashboard` starts the server; the skills' `Record:` lines follow the config; neutral default theme; disabling removes its hooks and unedited runtime files on `update` (`docs/dashboard.md`).
 - README: install, daily use, configuration, upgrading, and dashboard. `scripts/smoke.sh` runs the README commands against the packed package in CI (`smoke` job), and `test/readme.test.mjs` fails when a README command has no smoke step or test.
 
-[Unreleased]: https://github.com/csSTK/wavework/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/csSTK/wavework/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/csSTK/wavework/releases/tag/v0.7.0
+[0.6.0]: https://github.com/csSTK/wavework/releases/tag/v0.6.0
 [0.5.0]: https://github.com/csSTK/wavework/releases/tag/v0.5.0
 [0.4.1]: https://github.com/csSTK/wavework/releases/tag/v0.4.1
 [0.4.0]: https://github.com/csSTK/wavework/releases/tag/v0.4.0

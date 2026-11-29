@@ -30,6 +30,7 @@
   "models": {
     "planning": "opus",
     "orchestration": "opus",
+    "advisors": "sonnet",
     "implementers": {
       "default": "sonnet",
       "rules": {

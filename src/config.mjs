@@ -13,6 +13,7 @@ export const DEFAULTS = Object.freeze({
   models: Object.freeze({
     planning: 'opus',
     orchestration: 'opus',
+    advisors: 'sonnet',
     implementers: Object.freeze({
       default: 'sonnet',
       rules: Object.freeze({
@@ -183,7 +184,7 @@ function checks(v, path, errs) {
 }
 
 function models(v, path, errs) {
-  if (!obj(v, path, errs, ['planning', 'orchestration', 'implementers'])) return undefined;
+  if (!obj(v, path, errs, ['planning', 'orchestration', 'advisors', 'implementers'])) return undefined;
   const impl = (x, p, e) => {
     if (!obj(x, p, e, ['default', 'rules'])) return undefined;
     return {
@@ -194,6 +195,7 @@ function models(v, path, errs) {
   return {
     planning: field(v, 'planning', path, errs, str, { fallback: DEFAULTS.models.planning }),
     orchestration: field(v, 'orchestration', path, errs, str, { fallback: DEFAULTS.models.orchestration }),
+    advisors: field(v, 'advisors', path, errs, str, { fallback: DEFAULTS.models.advisors }),
     implementers: field(v, 'implementers', path, errs, impl, { fallback: DEFAULTS.models.implementers }),
   };
 }

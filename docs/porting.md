@@ -1,6 +1,6 @@
 # Porting notes: Shipir skills to wavework templates
 
-The 16 skills in `templates/skills/<name>/SKILL.md` were ported from Shipir's `.claude/skills/` (the 14 `next-task*` skills, `text-to-task`, `watch-ci`; Shipir `dev`, 2026-11-13). The agents in `templates/agents/` and the scripts in `templates/scripts/` come from `.claude/agents/` and `.claude/scripts/`. Syntax: `{{var}}`, `{{#if key}}...{{else}}...{{/if}}` (see `src/render.mjs`); the variables come from `src/context.mjs`.
+The 16 skills in `templates/skills/<name>/SKILL.md` were ported from Shipir's `.claude/skills/` (the 14 `next-task*` skills, `text-to-task`, `watch-ci`; Shipir `dev`, 2026-11-13). The agents in `templates/agents/` and the scripts in `templates/scripts/` come from `.claude/agents/` and `.claude/scripts/`. `pr-review`, `bug-to-task`, `retro` and `findings-triage` are not ports: they were written for wavework and have no golden diff. Syntax: `{{var}}`, `{{#if key}}...{{else}}...{{/if}}` (see `src/render.mjs`); the variables come from `src/context.mjs`.
 
 ## How parity is checked
 
@@ -141,7 +141,8 @@ The goldens are rendered with `test/fixtures/shipir-file-layout.wavework.json` (
 - Scope check: roles (ADMIN/OPERATOR/VIEWER), Shipir modules (`docker/`, `host/`, `compose/`) and "JWT vs. session, data model choices" are generic; placement lists the check areas.
 - Children: "unit and/or Testcontainers integration" dropped; "Split backend and frontend" became "Split work in different areas"; the model-label bullet lists the config's model rules (the Shipir text "always for auth, permissions, remote host access, audit, subprocess execution, path handling and streaming" is now the Shipir `haiku`/`sonnet` rule texts, see the checklist below); the UI bullet comes from `uiSkill` (name, paths) without the `motion` example; "build order in HANDOFF.md" and "Flyway migration ... entity/repository" became "build order and architecture rules in CLAUDE.md (for example a schema migration is its own child)".
 - Example label `model:sonnet` is `model:<models.implementers.default>`; the example title no longer names Flyway.
-- Step 4 runs `bd dolt pull` before creating beads (no IDs that another clone already used); the report runs `bd dolt push` instead of relying on an automatic `.beads/issues.jsonl` export.
+- Step 4 (now 5) runs `bd dolt pull` before creating beads (no IDs that another clone already used); the report runs `bd dolt push` instead of relying on an automatic `.beads/issues.jsonl` export.
+- (0.7.0) New step 3, **Council**, between the scope check and the breakdown, so the later steps are renumbered 4–6: three independent read-only sub-agents (Architect, Skeptic, Test critic) on `models.advisors`, started in parallel, then synthesized; disagreements go to the user. Runs for large requests or with `--council`, never with `--no-council`. The description and the report mention it.
 
 ## watch-ci
 
