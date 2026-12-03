@@ -35,7 +35,7 @@ Give each reviewer: the input above, its lens name and checklist (from the table
 ### Code lens
 
 - every acceptance criterion is met and covered by a meaningful test
-- would it pass on the old code: use the red-green script output (you can't run it read-only). Every `GREEN-ON-OLD` test is must-fix unless the bead is a stated exception (pure refactor/docs/config) or the implementer's report justifies it as a deliberate regression guard. `RED-COMPILE` is accepted. Exit code 2 or no output: ask the orchestrator for a rerun. `UNCHANGED` rows are untouched tests, ignore them. E2E specs are not covered; judge those from the diff (e.g. asserting only on mocks with no real outcome).
+- would it pass on the old code: use the red-green script output (you can't run it read-only). Every `GREEN-ON-OLD` test is must-fix unless the bead is a stated exception (pure refactor/docs/config{{#if stack}}, or the `e2e:real` journey bead{{/if}}) or the implementer's report justifies it as a deliberate regression guard. `RED-COMPILE` is accepted. Exit code 2 or no output: ask the orchestrator for a rerun. `UNCHANGED` rows are untouched tests, ignore them. E2E specs are not covered; judge those from the diff (e.g. asserting only on mocks with no real outcome).
 - CLAUDE.md Working Rules, Security, Architecture and Testing rules{{#if uiSkill}} (the UI lens covers the `{{uiSkill.name}}` skill in depth){{/if}}
 {{#if codeMap}}
 {{#if codeMap.folder}}
