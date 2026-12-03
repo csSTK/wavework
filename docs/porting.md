@@ -1,6 +1,6 @@
 # Porting notes: Shipir skills to wavework templates
 
-The 16 skills in `templates/skills/<name>/SKILL.md` were ported from Shipir's `.claude/skills/` (the 14 `next-task*` skills, `text-to-task`, `watch-ci`; Shipir `dev`, 2026-11-13). The agents in `templates/agents/` and the scripts in `templates/scripts/` come from `.claude/agents/` and `.claude/scripts/`. `pr-review`, `bug-to-task`, `retro` and `findings-triage` are not ports: they were written for wavework and have no golden diff. Syntax: `{{var}}`, `{{#if key}}...{{else}}...{{/if}}` (see `src/render.mjs`); the variables come from `src/context.mjs`.
+The 16 skills in `templates/skills/<name>/SKILL.md` were ported from Shipir's `.claude/skills/` (the 14 `next-task*` skills, `text-to-task`, `watch-ci`; Shipir `dev`, 2026-11-13). The agents in `templates/agents/` and the scripts in `templates/scripts/` come from `.claude/agents/` and `.claude/scripts/`. `pr-review`, `bug-to-task`, `retro` and `findings-triage` are not ports: they were written for wavework and have no golden diff. The same holds for `templates/scripts/run-lock.mjs` (0.8.0), tested in `test/run-lock.test.mjs`. Syntax: `{{var}}`, `{{#if key}}...{{else}}...{{/if}}` (see `src/render.mjs`); the variables come from `src/context.mjs`.
 
 ## How parity is checked
 
@@ -31,6 +31,7 @@ The goldens are rendered with `test/fixtures/shipir-file-layout.wavework.json` (
 
 ## next-task
 
+- (0.8.0) "Run lock" paragraph: `next-task-branch` takes a lock per unit, every end of the run (push or stop) releases it with its token. Step 1 jumps to `next-task-finish` steps 6–7 when the branch reports "pushed, not closed". Step 7's summary closes the beads after the push.
 - (0.5.0) "Keep your context small" paragraph before the steps: checks through `next-task-test`'s log-file rule, only verdicts of sub-agent reports kept, the full gate in a sub-agent. From the Rumbo runs: the orchestrator was about half the cost and one run ran out of context.
 - (0.5.0) The review bullet runs the review lenses in parallel and routes `spec` must-fix items to a stop instead of the implementer.
 - Findings epics named by "the standing findings epics" instead of the literal `"Findings: <category>"` (titles are configurable).
@@ -44,7 +45,8 @@ The goldens are rendered with `test/fixtures/shipir-file-layout.wavework.json` (
 
 ## next-task-branch
 
-- Step 2 also runs `bd dolt pull` in the main checkout before the branch is created and stops on a failed or conflicting pull. Each clone has its own beads database and they only meet through `bd dolt push`/`pull`; without the pull a second clone plans and creates IDs against a stale database (seen in Rumbo: 123 issues lost, 36 colliding IDs).
+- (0.8.0) New step 2 locks the unit with `.claude/scripts/run-lock.mjs` (exit 3: another run holds it, stop; `--force` only after the user confirms), so the later steps are renumbered 3–6; a resume still locks. Without it two sessions on one epic both "resumed" into the same worktree. The resume also detects a run that pushed but stopped before closing its beads ("pushed, not closed"). The report names the lock token.
+- Step 3 (was 2) also runs `bd dolt pull` in the main checkout before the branch is created and stops on a failed or conflicting pull. Each clone has its own beads database and they only meet through `bd dolt push`/`pull`; without the pull a second clone plans and creates IDs against a stale database (seen in Rumbo: 123 issues lost, 36 colliding IDs).
 
 ## next-task-code
 
@@ -77,12 +79,13 @@ The goldens are rendered with `test/fixtures/shipir-file-layout.wavework.json` (
 
 ## next-task-finish
 
+- (0.8.0) Beads close **after** the push (new step 6, was step 4 before the docs), so a stopped or abandoned run never leaves beads closed whose code didn't land; docs are step 4, the push step 5. The `.beads/issues.jsonl` snapshot in the docs commit therefore shows the run's beads still in progress until the next run's export. Every stop releases the run lock; cleanup (step 7) releases it last.
 - (0.5.0) Step 2: the full gate runs in a sub-agent with a short fixed report, plus a flaky rule (rerun only the failing tests once; a flake in code the branch didn't touch is filed and the run continues, anything else stops). Shipir: 12 of 13 checked dev CI failures were flakes; Rumbo: the orchestrator pushed past a red gate it called a flake. The branch review uses the lenses and stops on `spec` items.
-- (0.5.0) Step 6: after a re-rebase the gate reruns only for areas both the new base commits and the branch change (Rumbo: docs-only runs ran the 20-minute gate twice).
+- (0.5.0) Step 6 (5 since 0.8.0): after a re-rebase the gate reruns only for areas both the new base commits and the branch change (Rumbo: docs-only runs ran the 20-minute gate twice).
 - Recording sentence: "record.mjs only exists on the branch, so never call it from `MAIN`" became "record from `<WT>` while it exists, never after it is removed".
 - The `HANDOFF.md` documentation bullet is dropped (Shipir planning file).
-- Step 5 exports the beads with `bd export -o .beads/issues.jsonl` right before the documentation commit and stops when the line count drops against the base branch (a sign of a stale database); the file is not exported on its own without the beads git hooks.
-- Step 6 runs `bd dolt push` after the git push, with one `bd dolt pull` and retry on a rejection.
+- Step 5 (4 since 0.8.0) exports the beads with `bd export -o .beads/issues.jsonl` right before the documentation commit and stops when the line count drops against the base branch (a sign of a stale database); the file is not exported on its own without the beads git hooks.
+- Step 6 runs `bd dolt push` after the git push (since 0.8.0 after closing the beads), with one `bd dolt pull` and retry on a rejection.
 
 ## next-task-implement
 

@@ -86,6 +86,7 @@ assert_file \
   .claude/agents/implementer-sonnet.md \
   .claude/agents/implementer-haiku.md \
   .claude/scripts/red-green-check.sh \
+  .claude/scripts/run-lock.mjs \
   .claude/wavework/dashboard/server.mjs \
   .claude/wavework/dashboard/config.json \
   .claude/settings.json

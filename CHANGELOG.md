@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
+### Added
+
+- **Run lock.** `next-task-branch` locks the unit (epic ID, or the first bead ID) with the new `.claude/scripts/run-lock.mjs` before it creates or resumes the worktree. The lock is a file in the git common dir, created atomically, so a second session on the same unit stops with the holder's start time, host and worktree instead of resuming into the first session's worktree. Every end of the run releases it with its token; a crashed run's lock is taken over with `--force` only after the user confirms. Run `wavework update` to install the script.
+
+### Changed
+
+- **Beads close after the push.** `next-task-finish` writes the docs (step 4) and pushes (step 5) first, then closes the beads and runs `bd dolt push` (step 6). A failed gate, rejected push or abandoned run no longer leaves beads closed whose code never reached the base branch. The `.beads/issues.jsonl` snapshot in the docs commit shows the run's beads still in progress; the next run's export catches up. A resumed run whose branch was already pushed ("pushed, not closed") goes straight to closing the beads.
+
 ## [0.7.0] - 2026-11-29
 
 ### Added
@@ -130,7 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pipeline dashboard: `init`/`update` install the recorder, hooks, server and UI into `.claude/wavework/dashboard/` (committed, works in worktrees without `node_modules`) and register its `SessionStart`/`SubagentStop` hooks while `dashboard.enabled`; `dashboard.port` and `dashboard.tokensFile` in the config; `wavework dashboard` starts the server; the skills' `Record:` lines follow the config; neutral default theme; disabling removes its hooks and unedited runtime files on `update` (`docs/dashboard.md`).
 - README: install, daily use, configuration, upgrading, and dashboard. `scripts/smoke.sh` runs the README commands against the packed package in CI (`smoke` job), and `test/readme.test.mjs` fails when a README command has no smoke step or test.
 
-[Unreleased]: https://github.com/csSTK/wavework/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/csSTK/wavework/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/csSTK/wavework/releases/tag/v0.8.0
 [0.7.0]: https://github.com/csSTK/wavework/releases/tag/v0.7.0
 [0.6.0]: https://github.com/csSTK/wavework/releases/tag/v0.6.0
 [0.5.0]: https://github.com/csSTK/wavework/releases/tag/v0.5.0
