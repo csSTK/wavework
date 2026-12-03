@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { validateConfig } from '../src/config.mjs';
 import { buildContext } from '../src/context.mjs';
 import { render } from '../src/render.mjs';
-import { templateTargets, renderTargets, DASHBOARD_DIR } from '../src/targets.mjs';
+import { templateTargets, renderTargets, DASHBOARD_DIR, RUN_LOCK } from '../src/targets.mjs';
 import { lineDiff } from './helpers/linediff.mjs';
 
 const at = (...p) => fileURLToPath(new URL(`../${p.join('/')}`, import.meta.url));
@@ -225,6 +225,12 @@ test('dashboard targets stay unique and inside .claude/', () => {
 test('skill templates and targets agree on where the recorder lives', () => {
   const next = readFileSync(at('templates', 'skills', 'next-task-test', 'SKILL.md'), 'utf8');
   assert.ok(next.includes(`node ${DASHBOARD_DIR}/record.mjs`));
+});
+
+test('skill templates and targets agree on where the run lock lives; every taker also releases', () => {
+  const read = (name) => readFileSync(at('templates', 'skills', name, 'SKILL.md'), 'utf8');
+  assert.ok(read('next-task-branch').includes(`node ${RUN_LOCK} acquire`));
+  for (const name of ['next-task', 'next-task-finish']) assert.ok(read(name).includes(`node ${RUN_LOCK} release`), name);
 });
 
 // ---------- code map checker script (0.2.0): folder layout only ----------
