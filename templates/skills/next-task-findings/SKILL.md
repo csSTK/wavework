@@ -1,13 +1,17 @@
 ---
 name: next-task-findings
-description: Writes problems found outside the scope of the current task into the shared backlog as beads labelled `finding`, deduplicated and grouped under a few standing findings epics so each epic can be run with /next-task. Used by the /next-task orchestrators after each child and before finishing; also usable on its own.
+description: Writes problems found outside the scope of the current task into the shared backlog as beads labelled `finding`, deduplicated and grouped under a few standing findings epics so each epic can be run with {{cmd}}next-task. Used by the {{cmd}}next-task orchestrators after each child and before finishing; also usable on its own.
 ---
 
 # next-task-findings
 
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
+
+{{/if}}
 The shared backlog for findings is **beads with the label `finding`** (synced via Dolt, so every session and machine sees them). Not a markdown file: findings are tracked in beads like all other work.
 
-Findings are not loose beads. Each one is a **child of a category epic**, with a `model:` label and acceptance criteria, so `/next-task <findings-epic>` can run the whole group without further planning.
+Findings are not loose beads. Each one is a **child of a category epic**, with a `model:` label and acceptance criteria, so `{{cmd}}next-task <findings-epic>` can run the whole group without further planning.
 
 **Input:** the findings to record, each with a file/line, what is wrong and why it matters, and the bead it was discovered in (`<source-id>`). Sources:
 - the "Findings" section of an implementer report
@@ -30,7 +34,7 @@ Two classes, {{findingsEpicCount}} category epics. Pick exactly one category per
 
 **Category epics are standing and never closed**, even when all children are done (no `bd close`, no `bd epic close-eligible` on them). One open epic per category.
 
-Class "Real" = a bug, security issue, data-loss risk or CLAUDE.md rule violation. Everything else is "Quality". Quality items are never priority 1 or 2.
+Class "Real" = a bug, security issue, data-loss risk or {{rulesFile}} rule violation. Everything else is "Quality". Quality items are never priority 1 or 2.
 
 ## Steps
 
@@ -40,7 +44,7 @@ Class "Real" = a bug, security issue, data-loss risk or CLAUDE.md rule violation
    ```bash
    bd create --type=epic --priority=<2 for Real categories, 3 for Quality> \
      --title="<epic title from the table>" --labels fcat:<slug> \
-     --description="Standing backlog of <category> findings. Run with /next-task <id>." \
+     --description="Standing backlog of <category> findings. Run with {{cmd}}next-task <id>." \
      --acceptance="All child findings closed or consciously dropped."
    ```
 3. **File the finding under it:**
@@ -55,7 +59,7 @@ Class "Real" = a bug, security issue, data-loss risk or CLAUDE.md rule violation
    ```
 
    - `bug` for wrong behaviour, `chore` for quality. Priority: 1 security or data loss, 2 user-visible bug, 3 quality, 4 nice to have.
-   - `model:` by the Model Policy in CLAUDE.md. When unsure, `{{models.implementers.default}}`:
+   - `model:` by the Model Policy in {{rulesFile}}. When unsure, `{{models.implementers.default}}`:
      {{modelRules}}
    - The description and criteria must be enough to run without a planning session. If a finding needs a design decision (an open question), don't file a runnable child: say so in the description and leave out the `model:` label so `next-task-plan` stops on it.
 4. **Don't fix it here** and don't widen the running task. Findings never block the run, except priority 1: report those to the user at once.

@@ -1,17 +1,21 @@
 ---
 name: next-task-deps
-description: Step 3 of /next-task. Installs the dependencies of every area and applies safe (non-major) updates as a separate, verified commit. Normally invoked by the next-task skill, not directly.
+description: Step 3 of {{cmd}}next-task. Installs the dependencies of every area and applies safe (non-major) updates as a separate, verified commit. Normally invoked by the next-task skill, not directly.
 ---
 
 # next-task-deps
 
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
+
+{{/if}}
 The goal is a working install with current patch and minor versions, without mixing dependency churn into feature commits or taking on breaking upgrades unannounced.
 
 ## Areas
 
 {{depsSection}}
 
-CLAUDE.md gives the project's dependency-update commands and what to leave alone; follow it.
+{{rulesFile}} gives the project's dependency-update commands and what to leave alone; follow it.
 
 For each area that exists, with the project's own package manager:
 

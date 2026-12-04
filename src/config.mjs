@@ -44,6 +44,8 @@ const LENS_SCOPES = ['bead', 'branch', 'both'];
 const PATH_PLACEHOLDERS = ['repo', 'unit'];
 const BRANCH_PLACEHOLDERS = ['prefix', 'unit', 'slug'];
 const TRACKER_KINDS = ['beads'];
+/** The coding agent the files are written for. `claude` (Claude Code) is the default and the main target. */
+export const TARGETS = ['claude', 'codex'];
 
 const clone = (v) => structuredClone(v);
 
@@ -451,7 +453,7 @@ export function defaultLenses(config) {
     const ui = config.uiSkill;
     lenses.push({
       name: 'ui', scope: 'bead', whenPaths: [...ui.appliesTo],
-      checklist: `follows the ${ui.name} skill (read .claude/skills/${ui.name}/SKILL.md): design tokens instead of literal values, spacing and typography, loading, empty, error and disabled states, both themes, accessibility (roles, labels, focus order, contrast)`,
+      checklist: `follows the ${ui.name} skill (read ${config.target === 'codex' ? '.agents' : '.claude'}/skills/${ui.name}/SKILL.md): design tokens instead of literal values, spacing and typography, loading, empty, error and disabled states, both themes, accessibility (roles, labels, focus order, contrast)`,
     }, {
       name: 'ux', scope: 'branch', whenPaths: [...ui.appliesTo],
       checklist: 'the user flows the work set adds work end to end across its beads: each new screen or action is reachable, navigation and wording are consistent, error and empty paths lead somewhere, no dead ends, and the e2e specs cover the main journey',
@@ -460,7 +462,7 @@ export function defaultLenses(config) {
   return lenses;
 }
 
-const TOP_LEVEL = ['baseBranch', 'worktree', 'checks', 'models', 'tracker', 'codeMap', 'uiSkill', 'findings', 'attribution', 'dashboard', 'review', 'fullGate', 'guards', 'stack'];
+const TOP_LEVEL = ['target', 'baseBranch', 'worktree', 'checks', 'models', 'tracker', 'codeMap', 'uiSkill', 'findings', 'attribution', 'dashboard', 'review', 'fullGate', 'guards', 'stack'];
 
 /**
  * Validates a parsed wavework config and fills defaults. Pure: does not touch the file system.
@@ -478,6 +480,13 @@ function validate(raw, file) {
   const errs = [];
   if (!obj(raw, '', errs, TOP_LEVEL)) throw configError(errs, file);
 
+  const target = field(raw, 'target', '', errs, (x, p, e) => {
+    if (TARGETS.includes(x)) return x;
+    e.push(`${p}: must be ${TARGETS.map((t) => `"${t}"`).join(' or ')}, got ${JSON.stringify(x)}`);
+    return undefined;
+  }, { fallback: 'claude' });
+  const codex = target === 'codex';
+  if (codex) codexRules(raw, errs);
   const config = {
     baseBranch: field(raw, 'baseBranch', '', errs, str, { required: true }),
     worktree: field(raw, 'worktree', '', errs, worktree, { fallback: DEFAULTS.worktree }),
@@ -486,13 +495,13 @@ function validate(raw, file) {
     tracker: field(raw, 'tracker', '', errs, tracker, { fallback: DEFAULTS.tracker }),
     findings: field(raw, 'findings', '', errs, findings, { fallback: { epicTitles: DEFAULTS.findings.epicTitles } }),
     attribution: field(raw, 'attribution', '', errs, attribution, { fallback: DEFAULTS.attribution }),
-    dashboard: field(raw, 'dashboard', '', errs, dashboard, { fallback: DEFAULTS.dashboard }),
+    dashboard: field(raw, 'dashboard', '', errs, dashboard, { fallback: codex ? { ...DEFAULTS.dashboard, enabled: false } : DEFAULTS.dashboard }),
     fullGate: field(raw, 'fullGate', '', errs, fullGate, { fallback: DEFAULTS.fullGate }),
   };
   for (const [key, check] of [['codeMap', codeMap], ['uiSkill', uiSkill], ['guards', guards], ['stack', stack]]) {
     if (key in raw) config[key] = check(raw[key], key, errs);
   }
-  config.review = 'review' in raw ? field(raw, 'review', '', errs, review) : { lenses: defaultLenses(config) };
+  config.review = 'review' in raw ? field(raw, 'review', '', errs, review) : { lenses: defaultLenses({ ...config, target }) };
   // A lens model needs an implementer agent of that model (the reviewer is a fresh implementer-<model>).
   const agentModels = new Set([config.models?.implementers?.default, ...Object.keys(config.models?.implementers?.rules ?? {})]);
   (config.review?.lenses ?? []).forEach((l, i) => {
@@ -502,7 +511,24 @@ function validate(raw, file) {
   });
 
   if (errs.length > 0) throw configError(errs, file);
-  return config;
+  // Only a Codex config carries the field, so a Claude config validates to exactly what it did before the Codex target.
+  return codex ? { target, ...config } : config;
+}
+
+/**
+ * What a Codex config must say explicitly: the model names (the defaults are Claude models), and no dashboard
+ * (its hooks and token counting read Claude Code's transcripts). A missing `dashboard.enabled` means off for Codex.
+ */
+function codexRules(raw, errs) {
+  const m = isObject(raw.models) ? raw.models : {};
+  const need = (cond, path) => { if (!cond) errs.push(`${path}: required with "target": "codex" (the defaults are Claude model names; use your Codex model names)`); };
+  for (const key of ['planning', 'orchestration', 'advisors']) need(key in m, `models.${key}`);
+  const impl = isObject(m.implementers) ? m.implementers : {};
+  need('default' in impl, 'models.implementers.default');
+  need('rules' in impl, 'models.implementers.rules');
+  if (isObject(raw.dashboard) && raw.dashboard.enabled === true) {
+    errs.push('dashboard.enabled: the dashboard is not available with "target": "codex" yet (set it to false or leave it out)');
+  }
 }
 
 function configError(errs, file) {

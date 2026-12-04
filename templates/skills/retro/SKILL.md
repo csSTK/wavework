@@ -1,17 +1,21 @@
 ---
 name: retro
-description: Retrospective over recent /next-task* runs. A read-only analyst sub-agent collects what went wrong ({{#if dashboard}}the dashboard's run records, {{/if}}review must-fixes, review rounds, blocked children, red-green exceptions, flaky tests, findings by module, model labels that failed), then you turn patterns that repeat into concrete proposals (CLAUDE.md rules, review lens checklists, model rules) and apply only the ones the user picks. Use when the user asks for a retro, asks what keeps going wrong in the pipeline, or types /retro.
+description: Retrospective over recent {{cmd}}next-task* runs. A read-only analyst sub-agent collects what went wrong ({{#if dashboard}}the dashboard's run records, {{/if}}review must-fixes, review rounds, blocked children, red-green exceptions, flaky tests, findings by module, model labels that failed), then you turn patterns that repeat into concrete proposals ({{rulesFile}} rules, review lens checklists, model rules) and apply only the ones the user picks. Use when the user asks for a retro, asks what keeps going wrong in the pipeline, or types {{cmd}}retro.
 ---
 
 # retro
 
-The pipeline produces the same evidence every run (review must-fixes, blocked children, red-green exceptions, flakes, findings) and nothing reads it afterwards. This skill reads it and turns what **repeats** into rules, so the next runs avoid it. This is planning work: per the Model Policy in CLAUDE.md it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing.
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
 
-**Input** (`$ARGUMENTS`): `--since <YYYY-MM-DD>` or `--last <n>` (runs); default `--last 10`. Explicit run IDs or epic IDs limit it to those.
+{{/if}}
+The pipeline produces the same evidence every run (review must-fixes, blocked children, red-green exceptions, flakes, findings) and nothing reads it afterwards. This skill reads it and turns what **repeats** into rules, so the next runs avoid it. This is planning work: per the Model Policy in {{rulesFile}} it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing.
+
+**Input** ({{args}}): `--since <YYYY-MM-DD>` or `--last <n>` (runs); default `--last 10`. Explicit run IDs or epic IDs limit it to those.
 
 ## 1. Collect (sub-agent)
 
-`bd dolt pull` first (stop on a failure or conflict). Then start one analyst with `subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`, so the raw records never enter your context:
+`bd dolt pull` first (stop on a failure or conflict). Then start one analyst with {{#if codex}}the default agent role and model `{{models.advisors}}`{{else}}`subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`{{/if}}, so the raw records never enter your context:
 
 ```
 You are the analyst of a pipeline retrospective in <repository root>. Read-only: no Edit/Write, no `bd` writes, no git changes, no test runs.
@@ -38,7 +42,7 @@ MODELS: <per model label: children, blocked, extra review rounds>
 
 A **pattern** is something that happened at least twice in the window: the same kind of must-fix (e.g. missing authorization check, untested error path), the same root cause of a block, the same module collecting findings, a model label that blocks or needs extra rounds more than the others, spec must-fixes that point at the same gap in planning. A one-off is not a pattern; leave it out.
 
-Check each pattern against what already exists before proposing anything: CLAUDE.md, the `review.lenses` checklists and the model rules in `.claude/wavework.json`, and the open beads. A rule that exists but was broken is a review problem (sharpen the checklist), not a missing rule.
+Check each pattern against what already exists before proposing anything: {{rulesFile}}, the `review.lenses` checklists and the model rules in `.claude/wavework.json`, and the open beads. A rule that exists but was broken is a review problem (sharpen the checklist), not a missing rule.
 
 ## 3. Propose
 
@@ -46,15 +50,15 @@ At most 6 proposals, the most frequent and costly first. Each one:
 
 - **Pattern:** what repeated, how often, with the bead or run IDs as evidence
 - **Change:** the exact text to add or replace, and where. Only in files the project owns:
-  - `CLAUDE.md`: working, architecture, security or testing rules (the implementers and reviewers read it)
+  - `{{rulesFile}}`: working, architecture, security or testing rules (the implementers and reviewers read it)
   - `.claude/wavework.json`: a `review.lenses` checklist or trigger, or a `models.implementers.rules` text (takes effect after `npx wavework update`)
   - a bead: a `chore` for a code-level fix that removes the cause (filed as `next-task-findings` describes)
-  - for gaps in planning (repeated spec must-fixes): a CLAUDE.md rule that `text-to-task` reads, e.g. a required acceptance criterion
+  - for gaps in planning (repeated spec must-fixes): a {{rulesFile}} rule that `text-to-task` reads, e.g. a required acceptance criterion
 - **Expected effect:** which must-fixes, blocks or findings it should prevent
 
-Never edit the files wavework manages (`.claude/skills/`, `.claude/agents/`, `.claude/scripts/`, `.claude/wavework/`): `update` would overwrite or flag them. When a pattern can only be fixed in a skill itself, say so and suggest reporting it to wavework.
+Never edit the files wavework manages (`{{skillsDir}}/`, `{{agentsDir}}/`, `.claude/scripts/`, `.claude/wavework/`): `update` would overwrite or flag them. When a pattern can only be fixed in a skill itself, say so and suggest reporting it to wavework.
 
-Show the proposals, then ask with AskUserQuestion (multiSelect) which to apply. Apply only those: edit the files, file the chores. Don't commit; say which files changed and that a `.claude/wavework.json` change needs `npx wavework update`.
+Show the proposals, then ask with {{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}} ({{#if codex}}several allowed{{else}}multiSelect{{/if}}) which to apply. Apply only those: edit the files, file the chores. Don't commit; say which files changed and that a `.claude/wavework.json` change needs `npx wavework update`.
 
 ## Report
 

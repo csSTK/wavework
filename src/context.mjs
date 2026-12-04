@@ -153,7 +153,15 @@ export function buildContext(config, options = {}) {
   const prefix = config.tracker?.idPrefix ?? (/^[A-Za-z][A-Za-z0-9-]*$/.test(repoName ?? '') ? `${repoName.toLowerCase()}-` : 'proj-');
   const epicBranchExample = branch({ prefix: 'epic', unit: `${prefix}yy7`, slug: 'project-skeleton' });
 
+  const codex = config.target === 'codex';
   return {
+    // Target: Claude Code (default) or Codex. The Claude values are what every template said before the Codex target.
+    codex,
+    rulesFile: codex ? 'AGENTS.md' : 'CLAUDE.md',
+    skillsDir: codex ? '.agents/skills' : '.claude/skills',
+    agentsDir: codex ? '.codex/agents' : '.claude/agents',
+    cmd: codex ? '$' : '/',
+    args: codex ? 'the text after the skill name' : '`$ARGUMENTS`',
     baseBranch: config.baseBranch,
     repoName: repoName ?? '',
     worktreeExpr: worktreeExpression(worktree.pathPattern, repoName),
@@ -165,7 +173,7 @@ export function buildContext(config, options = {}) {
     epicBranchExample,
     runIdExample: branch({ prefix: 'epic', unit: `${prefix}1hxo`, slug: 'pipeline-dashboard' }).replaceAll('/', '.'),
     models,
-    orchestrationModelName: models.orchestration.charAt(0).toUpperCase() + models.orchestration.slice(1),
+    orchestrationModelName: codex ? models.orchestration : models.orchestration.charAt(0).toUpperCase() + models.orchestration.slice(1),
     modelLabelsOr: orList(labels.map((l) => `model:${l}`)),
     modelLabelPipe: labels.join('|'),
     implementerModelPipe: agents.join('|'),

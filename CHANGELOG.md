@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-04
+
+### Added
+
+- Codex target (experimental): `"target": "codex"` in `.claude/wavework.json` writes the pipeline for the OpenAI Codex CLI. Skills go to `.agents/skills/`, implementer agents to `.codex/agents/implementer-<model>.toml`, and the skills read `AGENTS.md`, ask in chat with numbered options, start sub-agents by name and wait for CI in the foreground. Model names are required for Codex; the dashboard is not available there. See `docs/codex.md` and `examples/codex.wavework.json`.
+- `test/claude-output.test.mjs` freezes every file written for Claude Code (five configs), so other targets cannot change the Claude output.
+
+### Changed
+
+- `init` and `update` may write to `.agents/` and `.codex/` besides `.claude/` (only the Codex target does). Their lock keys are `../.agents/...` and `../.codex/...`, checked like `.claude/` paths (no symlinks, no `..`). Claude Code output and lock files are unchanged.
+
 ## [0.9.0] - 2026-12-03
 
 ### Added
@@ -149,7 +160,8 @@ Without `guards` and `stack` the rendered skills are unchanged.
 - Pipeline dashboard: `init`/`update` install the recorder, hooks, server and UI into `.claude/wavework/dashboard/` (committed, works in worktrees without `node_modules`) and register its `SessionStart`/`SubagentStop` hooks while `dashboard.enabled`; `dashboard.port` and `dashboard.tokensFile` in the config; `wavework dashboard` starts the server; the skills' `Record:` lines follow the config; neutral default theme; disabling removes its hooks and unedited runtime files on `update` (`docs/dashboard.md`).
 - README: install, daily use, configuration, upgrading, and dashboard. `scripts/smoke.sh` runs the README commands against the packed package in CI (`smoke` job), and `test/readme.test.mjs` fails when a README command has no smoke step or test.
 
-[Unreleased]: https://github.com/csSTK/wavework/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/csSTK/wavework/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/csSTK/wavework/releases/tag/v0.10.0
 [0.9.0]: https://github.com/csSTK/wavework/releases/tag/v0.9.0
 [0.8.0]: https://github.com/csSTK/wavework/releases/tag/v0.8.0
 [0.7.0]: https://github.com/csSTK/wavework/releases/tag/v0.7.0

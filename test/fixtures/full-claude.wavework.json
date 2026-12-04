@@ -1,0 +1,27 @@
+{
+  "baseBranch": "main",
+  "worktree": { "pathPattern": ".worktrees/{unit}", "branchPattern": "wave/{prefix}-{unit}-{slug}" },
+  "checks": [
+    { "name": "api", "dir": "api", "whenPaths": ["api/"], "focused": "./api/mvnw -f api/pom.xml test -Dtest='<pkg>.**'", "full": "./api/mvnw -f api/pom.xml verify" },
+    { "name": "web", "dir": "web", "whenPaths": ["web/"], "focused": "pnpm --dir web vitest run <changed dirs>", "full": "pnpm --dir web lint && pnpm --dir web test", "lint": "pnpm --dir web lint", "build": "pnpm --dir web build", "e2e": "pnpm --dir web e2e" }
+  ],
+  "models": {
+    "planning": "opus",
+    "orchestration": "sonnet",
+    "advisors": "haiku",
+    "implementers": { "default": "opus", "rules": { "haiku": "Tiny changes.", "sonnet": "Normal work." } }
+  },
+  "tracker": { "kind": "beads", "idPrefix": "acme" },
+  "codeMap": { "path": "docs/CODE_MAP.md" },
+  "uiSkill": { "name": "house-style", "appliesTo": ["web/src/"] },
+  "findings": { "epicTitles": { "perf": "Findings: Performance" } },
+  "attribution": { "allowAiTrailer": true },
+  "dashboard": { "enabled": true, "port": 5123, "tokensFile": "web/src/tokens.css" },
+  "review": { "lenses": [
+    { "name": "security", "scope": "both", "when": "auth or secrets", "checklist": "authz | injection" },
+    { "name": "perf", "scope": "branch", "whenPaths": ["api/"], "model": "sonnet", "checklist": "N+1 queries" }
+  ] },
+  "fullGate": { "skipPaths": ["docs/", "*.txt"] },
+  "guards": [ { "name": "migrations", "whenPaths": ["api/src/main/resources/db/"], "command": "scripts/check-migrations.sh" } ],
+  "stack": { "up": "scripts/stack.sh up", "e2e": "pnpm --dir web e2e:real", "down": "scripts/stack.sh down", "whenPaths": ["api/", "web/src/"] }
+}

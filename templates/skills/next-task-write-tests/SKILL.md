@@ -1,13 +1,17 @@
 ---
 name: next-task-write-tests
-description: Write failing tests from a beads task's acceptance criteria before implementing (test-first). Follows each area's existing test framework. Used by implementer sub-agents in /next-task; also usable on its own for any bead.
+description: Write failing tests from a beads task's acceptance criteria before implementing (test-first). Follows each area's existing test framework. Used by implementer sub-agents in {{cmd}}next-task; also usable on its own for any bead.
 ---
 
 # next-task-write-tests
 
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
+
+{{/if}}
 Turn every acceptance criterion of the bead into at least one test that **fails now**. Don't write production code in this step. The only exception is the minimum stub needed to compile, such as an empty method or class.
 
-The project's test conventions (frameworks, fixtures, mocking boundaries) are in CLAUDE.md; follow them.
+The project's test conventions (frameworks, fixtures, mocking boundaries) are in {{rulesFile}}; follow them.
 
 **Backend and library code:**
 - Use the area's existing test framework and layout; read neighbouring tests first. One test class or file per unit under test, named after it.
