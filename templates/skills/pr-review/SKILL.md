@@ -34,7 +34,7 @@ description: Review, test and merge a GitHub pull request. Reviews the PR for bu
    - "Stop without a comment": clean up and stop.
    `spec` items (the PR does the wrong thing, or a decision nobody made) are never fixed by an agent: list them and offer only the two stop options.
 
-5. **Rebase if needed.** `git fetch origin <base>`, then `git merge-base --is-ancestor origin/<base> HEAD`: exit 0 means up to date, skip. Otherwise `git rebase origin/<base>` (if CLAUDE.md says to update branches by merging instead, merge `origin/<base>`). On a conflict, resolve it only when the intent of both sides is clear from the code, then `git rebase --continue` and say what you resolved; otherwise `git rebase --abort`, report the conflicting files and stop.
+5. **Rebase if needed.** `git fetch origin <base>`, then `git merge-base --is-ancestor origin/<base> HEAD`: exit 0 means up to date, skip. Otherwise `git rebase origin/<base>` (if CLAUDE.md says to update branches by merging instead, merge `origin/<base>`). On a conflict, resolve it only when the intent of both sides is clear from the code, then `git rebase --continue` and say what you resolved; otherwise `git rebase --abort`, report the conflicting files and stop.{{#if hasGuards}} Rebased or not, then run the guards (`next-task-test`, **Guards**, against the PR's base). A failing guard counts as a test failure caused by the PR (step 7).{{/if}}
 
 6. **Whole test suite.** Run it in a sub-agent (`implementer-{{models.implementers.default}}`; the logs never enter your context). Its prompt: the worktree and branch, "run every command under 'Whole test suite' of `.claude/skills/pr-review/SKILL.md` in its area's directory, regardless of what changed, as `.claude/skills/next-task-test/SKILL.md` says under 'Running a command', and apply the flaky rule of `.claude/skills/next-task-finish/SKILL.md` step 2; change no files, commit nothing", and the report format `Suite: PASS | FAIL | FLAKY`, per area the passed/failed counts, and per failing test its name, whether the PR touches it or the code it tests, and up to 10 error lines.
 
@@ -69,6 +69,10 @@ The **Full** command of every area:
 Then every e2e command:
 
 {{e2eList}}
+{{/if}}
+{{#if stack}}
+
+Then the real-stack suite, as `next-task-test` says under **Real stack**: `{{stack.up}}`, `{{stack.e2e}}`, and `{{stack.down}}` in every case.
 {{/if}}
 
 ## Report

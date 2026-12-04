@@ -425,3 +425,28 @@ test('fullGate.skipPaths: default docs, folder prefixes and *.ext only', () => {
   assert.match(errorOf(minimal({ fullGate: { skipPaths: ['/abs/'] } })), /fullGate\.skipPaths\[0\]: must be relative/);
   assert.match(errorOf(minimal({ fullGate: { other: 1 } })), /fullGate\.other: unknown key/);
 });
+
+test('guards: optional list of name, whenPaths and command; names unique', () => {
+  assert.equal(validateConfig(minimal()).guards, undefined);
+  const g = { name: 'flyway-versions', whenPaths: ['backend/db/migration/'], command: 'node scripts/check-migrations.mjs' };
+  assert.deepEqual(validateConfig(minimal({ guards: [g] })).guards, [g]);
+  assert.deepEqual(validateConfig(minimal({ guards: [] })).guards, []);
+  assert.match(errorOf(minimal({ guards: {} })), /guards: expected an array, got object/);
+  assert.match(errorOf(minimal({ guards: [{ ...g, name: 'Flyway' }] })), /guards\[0\]\.name: expected a short lowercase name/);
+  assert.match(errorOf(minimal({ guards: [{ ...g, whenPaths: [] }] })), /guards\[0\]\.whenPaths: must contain at least 1 item/);
+  assert.match(errorOf(minimal({ guards: [{ ...g, whenPaths: ['../x/'] }] })), /guards\[0\]\.whenPaths\[0\]: must not contain \.\. segments/);
+  assert.match(errorOf(minimal({ guards: [{ name: 'x', whenPaths: ['a/'] }] })), /guards\[0\]\.command: required/);
+  assert.match(errorOf(minimal({ guards: [{ ...g, when: 'x' }] })), /guards\[0\]\.when: unknown key/);
+  assert.match(errorOf(minimal({ guards: [g, g] })), /guards\[1\]\.name: duplicate guard name "flyway-versions"/);
+});
+
+test('stack: optional; up, e2e, down and whenPaths all required', () => {
+  assert.equal(validateConfig(minimal()).stack, undefined);
+  const s = { up: 'scripts/stack.sh up', e2e: 'pnpm e2e:real', down: 'scripts/stack.sh down', whenPaths: ['backend/', 'frontend/src/'] };
+  assert.deepEqual(validateConfig(minimal({ stack: s })).stack, s);
+  const err = errorOf(minimal({ stack: { up: 'u' } }));
+  for (const key of ['e2e', 'down', 'whenPaths']) assert.match(err, new RegExp(`stack\\.${key}: required`));
+  assert.match(errorOf(minimal({ stack: { ...s, dir: 'x' } })), /stack\.dir: unknown key/);
+  assert.match(errorOf(minimal({ stack: { ...s, whenPaths: ['/abs/'] } })), /stack\.whenPaths\[0\]: must be relative/);
+  assert.match(errorOf(minimal({ stack: 'up' })), /stack: expected an object/);
+});

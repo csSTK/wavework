@@ -13,6 +13,9 @@ If the argument is `full`, run the **Full** command of every changed area (same 
 - Paths matching {{fullGateSkipPaths}} (a trailing `/` is a folder, `*.<ext>` a file extension) never trigger an area on their own. If they are all that changed, there is nothing to run: report `full: skipped (only <paths> changed)`.
 {{/if}}
 - Name the areas you ran and why, and the ones you left out.
+{{#if stack}}
+- When a changed path starts with one of {{stack.paths}}, also run the **Real stack** suite (below) after the area commands, and report it as its own line `stack: <passed>/<failed>`. A real-stack test that fails while the e2e specs with the faked API for the same flow pass: add "real-stack only: the faked API may have drifted from the real one".
+{{/if}}
 
 {{checksSection}}
 
@@ -37,6 +40,32 @@ Other agents run tests in parallel on the same machine, often in the same worktr
 - **Wait in the foreground** with an explicit Bash `timeout` (up to 600000 ms). Only a command that can run longer than that goes to the background (`run_in_background`): then do nothing else with it until its completion notification arrives. Never poll it, never `sleep`, never loop on `pgrep`/`ps`.
 - **Stop only what you started**, by the PID or the background task you got when you started it. Never `pkill`/`killall` or kill by name or pattern: that hits other agents' runs.
 
+{{#if hasGuards}}
+## Guards
+
+Project checks that must hold right before a push, for example migration versions that clash with ones already on the base branch. Run them only where a skill says so (`next-task-finish` after every rebase, `/pr-review` after its rebase), never as part of a focused run.
+
+Changed files: `git diff --name-only origin/{{baseBranch}}...HEAD` (in `/pr-review`: against the PR's base branch). Run every guard below whose paths a changed file starts with, from the worktree root, logged like any other command (below), with two environment variables set: `WAVEWORK_BASE=origin/{{baseBranch}}` (the PR's base in `/pr-review`) and `WAVEWORK_CHANGED` (the changed files, one per line):
+
+{{guardsList}}
+
+Exit 0 passes. Anything else fails: report the guard's name and the last ~40 lines of its output. Never rerun a failing guard to make it pass, and never edit a guard or its script to make it pass.
+
+{{/if}}
+{{#if stack}}
+## Real stack
+
+Real-stack e2e tests run against the started backend and database with no faked API; services outside the project's own backend are faked by its test mode (CLAUDE.md describes the setup). Run them only where a skill says so (`full` above, the `e2e:real` bead in `next-task-e2e`, the whole suite of `/pr-review`), never for a focused run of another bead.
+
+One Bash command, from the worktree root, under the same `flock` as full runs, with `WAVEWORK_RUN` set to the run id (the branch name with `/` replaced by `.`) so the stack can pick its own project name and ports:
+
+1. `{{stack.up}}`. If it fails, report `stack up failed` with the tail and skip the suite.
+2. `{{stack.e2e}}`: the whole suite; for one bead's spec append the spec file.
+3. `{{stack.down}}`: **always**, also after a failed start or suite, e.g. `export WAVEWORK_RUN=<run>; <up> && <e2e>; s=$?; <down>; exit $s`.
+
+The stack holds ports and containers, so never leave it running and never stop another run's stack.
+
+{{/if}}
 {{#if dashboard}}
 Record: after each run, `node .claude/wavework/dashboard/record.mjs tests --scope <{{areaNamesPipe}}|e2e|full> --passed <n> --failed <n> --duration <seconds>` (no `--run` needed inside the worktree; append `2>/dev/null || true`, it must never fail a standalone run). A skipped full run records `--scope full --passed 0 --failed 0 --duration 0`.
 

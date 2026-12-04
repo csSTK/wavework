@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
+### Added
+
+- **Guards** (`guards` in the config): your own pre-push checks, each with `name`, `whenPaths` and `command`. `next-task-finish` runs the guards whose paths the branch changes after every rebase, with `WAVEWORK_BASE` and `WAVEWORK_CHANGED` set; a failure stops the run before the push and the beads stay open. `/pr-review` runs them after its rebase and treats a failure like a test failure caused by the PR. wavework ships no language-specific guard; `docs/guards.md` has tested recipes for Flyway version clashes, Alembic multiple heads, API snapshots and file names that differ only in case.
+- **Real-stack e2e** (`stack` in the config: `up`, `e2e`, `down`, `whenPaths`): end-to-end tests against your real backend and database, with services outside them faked by the backend's test mode. `/text-to-task` adds one last child per epic with user-visible changes, "Real-stack journey test: <feature>" (label `e2e:real`), depending on every other child; only that child writes real-stack specs (`next-task-e2e`), as a stated red-before-green exception. `next-task-test full` runs the whole suite when the branch changes `whenPaths`, `/pr-review` always runs it. The three commands get `WAVEWORK_RUN`, run under the test `flock`, and `down` always runs. `docs/real-stack.md` describes the one-time setup with a tested docker compose example.
+
+Without `guards` and `stack` the rendered skills are unchanged.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added
@@ -140,7 +149,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pipeline dashboard: `init`/`update` install the recorder, hooks, server and UI into `.claude/wavework/dashboard/` (committed, works in worktrees without `node_modules`) and register its `SessionStart`/`SubagentStop` hooks while `dashboard.enabled`; `dashboard.port` and `dashboard.tokensFile` in the config; `wavework dashboard` starts the server; the skills' `Record:` lines follow the config; neutral default theme; disabling removes its hooks and unedited runtime files on `update` (`docs/dashboard.md`).
 - README: install, daily use, configuration, upgrading, and dashboard. `scripts/smoke.sh` runs the README commands against the packed package in CI (`smoke` job), and `test/readme.test.mjs` fails when a README command has no smoke step or test.
 
-[Unreleased]: https://github.com/csSTK/wavework/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/csSTK/wavework/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/csSTK/wavework/releases/tag/v0.9.0
 [0.8.0]: https://github.com/csSTK/wavework/releases/tag/v0.8.0
 [0.7.0]: https://github.com/csSTK/wavework/releases/tag/v0.7.0
 [0.6.0]: https://github.com/csSTK/wavework/releases/tag/v0.6.0
