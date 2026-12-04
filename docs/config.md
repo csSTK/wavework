@@ -17,15 +17,16 @@ Minimal valid config:
 
 | Path | Type | Required | Default |
 |---|---|---|---|
+| `target` | `"claude"` or `"codex"` | no | `"claude"` |
 | `baseBranch` | string | yes | none |
 | `worktree.pathPattern` | string | no | `"../{repo}-{unit}"` |
 | `worktree.branchPattern` | string | no | `"{prefix}/{unit}-{slug}"` |
 | `checks` | array of areas, at least one | yes | none |
-| `models.planning` | string | no | `"opus"` |
-| `models.orchestration` | string | no | `"opus"` |
-| `models.advisors` | string | no | `"sonnet"` |
-| `models.implementers.default` | string | no | `"sonnet"` |
-| `models.implementers.rules` | map model name to text | no | haiku and sonnet rules (see `DEFAULTS` in `src/config.mjs`) |
+| `models.planning` | string | no (yes for Codex) | `"opus"` |
+| `models.orchestration` | string | no (yes for Codex) | `"opus"` |
+| `models.advisors` | string | no (yes for Codex) | `"sonnet"` |
+| `models.implementers.default` | string | no (yes for Codex) | `"sonnet"` |
+| `models.implementers.rules` | map model name to text | no (yes for Codex) | haiku and sonnet rules (see `DEFAULTS` in `src/config.mjs`) |
 | `tracker.kind` | `"beads"` | no | `"beads"` |
 | `tracker.idPrefix` | bead ID prefix, e.g. `"shipr"` | no | derived by the code map checker from `.beads/` |
 | `codeMap.path` | string, a `.md` file or a folder | required if `codeMap` is present | `codeMap` omitted |
@@ -34,7 +35,7 @@ Minimal valid config:
 | `uiSkill.appliesTo` | array of path prefixes, at least one | required if `uiSkill` is present | |
 | `findings.epicTitles` | map category to epic title | no | four categories, see below |
 | `attribution.allowAiTrailer` | boolean | no | `false` |
-| `dashboard.enabled` | boolean | no | `true` |
+| `dashboard.enabled` | boolean | no | `true` (`false` for Codex, where `true` is an error) |
 | `dashboard.port` | integer 1024 to 65535 | no | `4690` |
 | `dashboard.tokensFile` | repo-relative path to a `.css` file | no | omitted |
 | `review.lenses` | array of lenses | no | `security`, plus `ui` and `ux` with a `uiSkill` (see below) |
@@ -43,6 +44,10 @@ Minimal valid config:
 | `stack` | object: `up`, `e2e`, `down`, `whenPaths` | no | omitted |
 
 All strings must be non-empty.
+
+### `target`
+
+The coding agent the files are written for. `"claude"` (Claude Code, the default) is the main target. `"codex"` writes the same pipeline for the OpenAI Codex CLI: skills to `.agents/skills/`, implementer agents as TOML to `.codex/agents/`, project rules read from `AGENTS.md`. With Codex the `models` names are required (the defaults are Claude models) and the dashboard is not available. See [codex.md](codex.md).
 
 ### `baseBranch`
 

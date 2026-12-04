@@ -1,13 +1,17 @@
 ---
 name: findings-triage
-description: Clean up the findings backlog. Read-only checker sub-agents go through the open `finding` beads under the standing findings epics and check each against origin/{{baseBranch}}: still valid, already fixed (by which commit), stale, duplicate, wrong category or priority, or not runnable as written. You show one proposal table and apply only what the user approves. Use when the user asks to triage, clean up, prune or prioritize the findings, or types /findings-triage.
+description: Clean up the findings backlog. Read-only checker sub-agents go through the open `finding` beads under the standing findings epics and check each against origin/{{baseBranch}}: still valid, already fixed (by which commit), stale, duplicate, wrong category or priority, or not runnable as written. You show one proposal table and apply only what the user approves. Use when the user asks to triage, clean up, prune or prioritize the findings, or types {{cmd}}findings-triage.
 ---
 
 # findings-triage
 
-`next-task-findings` files every out-of-scope problem it sees, with no per-run limit, so the standing findings epics only grow. This skill keeps them worth running: it closes what is fixed or obsolete, merges duplicates and fixes priorities and categories. This is planning work: per the Model Policy in CLAUDE.md it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing. Never fix code here.
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
 
-**Input** (`$ARGUMENTS`): category slugs or findings epic IDs to limit the triage to; default all categories.
+{{/if}}
+`next-task-findings` files every out-of-scope problem it sees, with no per-run limit, so the standing findings epics only grow. This skill keeps them worth running: it closes what is fixed or obsolete, merges duplicates and fixes priorities and categories. This is planning work: per the Model Policy in {{rulesFile}} it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing. Never fix code here.
+
+**Input** ({{args}}): category slugs or findings epic IDs to limit the triage to; default all categories.
 
 ## 1. Collect
 
@@ -17,7 +21,7 @@ description: Clean up the findings backlog. Read-only checker sub-agents go thro
 
 ## 2. Check (sub-agents)
 
-Split the open findings into groups of at most 15, one group per category epic (split a larger epic). Start one checker per group **in one message** (parallel), each with `subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`:
+Split the open findings into groups of at most 15, one group per category epic (split a larger epic). Start one checker per group {{#if codex}}**all before you wait for any** (parallel){{else}}**in one message** (parallel){{/if}}, each with {{#if codex}}the default agent role and model `{{models.advisors}}`{{else}}`subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`{{/if}}:
 
 ```
 You check findings (beads with the label `finding`) against the current code on origin/{{baseBranch}} in <repository root>. Read-only: no Edit/Write, no `bd` writes, no git changes (reading with `git show origin/{{baseBranch}}:<path>`, `git log origin/{{baseBranch}}`, `git grep <pattern> origin/{{baseBranch}}` is fine), no test runs.
@@ -29,7 +33,7 @@ Verdict per finding, exactly one:
 - STALE: the file, function or feature it names is gone or changed so the finding no longer applies
 - DUPLICATE <id>: another open bead covers the same problem
 - RECATEGORIZE <slug>: valid, but belongs to another category
-- REPRIORITIZE <0-4>: valid, but the priority is wrong by the rules in .claude/skills/next-task-findings/SKILL.md
+- REPRIORITIZE <0-4>: valid, but the priority is wrong by the rules in {{skillsDir}}/next-task-findings/SKILL.md
 - NOT RUNNABLE: valid, but the description or acceptance criteria are too vague to implement, or the `model:` label is missing without an open decision named
 Report one line per finding, nothing else: `<id> | <verdict> | <evidence: file:line, commit sha or the other bead id> | <one-line reason>`
 ```
@@ -44,7 +48,7 @@ Rules:
 - Quality findings are never priority 1 or 2 (`next-task-findings`).
 - NOT RUNNABLE: propose the missing description or criteria text when the evidence makes it clear; otherwise propose leaving it for the user to clarify.
 
-Show the table, then ask with AskUserQuestion: "Apply all" (first), "Apply some" (then ask which, multiSelect, by verdict or ID), "Apply none".
+Show the table, then ask with {{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}}: "Apply all" (first), "Apply some" (then ask which, {{#if codex}}several allowed{{else}}multiSelect{{/if}}, by verdict or ID), "Apply none".
 
 ## 4. Apply
 
@@ -60,4 +64,4 @@ Never close a category epic, even when it ends up empty (`next-task-findings`). 
 
 ## Report
 
-Keep it short: per category the open count before and after, the beads closed (ID, reason), merged, moved and reprioritized, and the findings left for the user to clarify. Name the category epic to run next with `/next-task <epic-id>` (the one with the most priority-1 and -2 findings).
+Keep it short: per category the open count before and after, the beads closed (ID, reason), merged, moved and reprioritized, and the findings left for the user to clarify. Name the category epic to run next with `{{cmd}}next-task <epic-id>` (the one with the most priority-1 and -2 findings).

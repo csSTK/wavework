@@ -1,17 +1,21 @@
 ---
 name: bug-to-task
-description: Turn a bug report into a runnable beads bug with a failing reproduction test. Checks the report is specific enough (asks the user if not), looks for duplicates and the bead that caused a regression, has a sub-agent write the smallest test that fails on origin/{{baseBranch}} for the reported reason in a throwaway worktree, and files one bug bead that carries the test, so /next-task-beads starts from a proven red test. Use when the user reports a bug, says something is broken or wrong, or types /bug-to-task.
+description: Turn a bug report into a runnable beads bug with a failing reproduction test. Checks the report is specific enough (asks the user if not), looks for duplicates and the bead that caused a regression, has a sub-agent write the smallest test that fails on origin/{{baseBranch}} for the reported reason in a throwaway worktree, and files one bug bead that carries the test, so {{cmd}}next-task-beads starts from a proven red test. Use when the user reports a bug, says something is broken or wrong, or types {{cmd}}bug-to-task.
 ---
 
 # bug-to-task
 
-Turn the user's bug report into one `bug` bead that carries a **reproduction test that already fails**. The implementer later starts from that test, so red before green is proven before any planning. This is planning work: per the Model Policy in CLAUDE.md it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing. Never fix the bug here.
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
 
-Input: the text after the command (`$ARGUMENTS`), or the user's latest message if that's empty. A feature request is not a bug: point to `/text-to-task` and stop.
+{{/if}}
+Turn the user's bug report into one `bug` bead that carries a **reproduction test that already fails**. The implementer later starts from that test, so red before green is proven before any planning. This is planning work: per the Model Policy in {{rulesFile}} it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing. Never fix the bug here.
+
+Input: the text after the command ({{args}}), or the user's latest message if that's empty. A feature request is not a bug: point to `{{cmd}}text-to-task` and stop.
 
 ## 1. Gather context (cheap, targeted)
 
-- Read CLAUDE.md: the working rules, model policy, architecture, security and testing sections. {{#if codeMap}}{{#if codeMap.folder}}Read `{{codeMap.indexPath}}` and only the module file that covers the affected paths{{else}}Grep `{{codeMap.path}}` for the affected paths{{/if}}; only open code if the map isn't enough.{{else}}Find the affected files with grep; only open what you need.{{/if}}
+- Read {{rulesFile}}: the working rules, model policy, architecture, security and testing sections. {{#if codeMap}}{{#if codeMap.folder}}Read `{{codeMap.indexPath}}` and only the module file that covers the affected paths{{else}}Grep `{{codeMap.path}}` for the affected paths{{/if}}; only open code if the map isn't enough.{{else}}Find the affected files with grep; only open what you need.{{/if}}
 - `bd dolt pull` (stop and report on a failure or conflict), then look for duplicates: `bd search "<key words>"`, `bd list --type bug --status open` and `bd list --label finding --status open`. An open bead that already covers it: add a note (`bd update <id> --append-notes "Reported again: <one line>"`), report the ID and stop.
 - **Regression?** `bd list --status closed` and `bd search "<key words>"` for a closed bead that built or fixed this behaviour, and `git log --oneline -20 -- <affected paths>` for recent changes there. Note the bead ID or commit if one clearly caused it.
 
@@ -20,24 +24,24 @@ Input: the text after the command (`$ARGUMENTS`), or the user's latest message i
 The report is specific enough only if you can answer all of these without guessing:
 
 1. **Actual:** what happens, with the exact error, output or wrong value where there is one?
-2. **Expected:** what should happen instead, and does CLAUDE.md or the code confirm that is the intended behaviour?
+2. **Expected:** what should happen instead, and does {{rulesFile}} or the code confirm that is the intended behaviour?
 3. **Trigger:** which input, steps or state cause it? Always, or only sometimes?
 4. **Placement:** which area ({{areaNamesPipe}}) and module?
 
-If any answer is missing, ask with AskUserQuestion: at most 4 specific questions, concrete options, your recommendation first. Never ask what CLAUDE.md or the code already answers. If "expected" depends on an open decision, say so: file the bug without a `model:` label (so `next-task-plan` stops on it) and skip step 3.
+If any answer is missing, ask with {{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}}: at most 4 specific questions, concrete options, your recommendation first. Never ask what {{rulesFile}} or the code already answers. If "expected" depends on an open decision, say so: file the bug without a `model:` label (so `next-task-plan` stops on it) and skip step 3.
 
 ## 3. Reproduce
 
-**Worktree.** Find the main repo once: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` is `<MAIN>`; the worktree `<WT>` is `<MAIN>`'s parent directory plus `/<MAIN's directory name>-repro-<slug>` (`<slug>` = 2–4 lowercase words of the bug, joined by hyphens). Shell variables don't survive between Bash calls, so write both as **literal paths** in every command. `git -C <MAIN> fetch origin {{baseBranch}}`, then `git -C <MAIN> worktree add --detach <WT> origin/{{baseBranch}}`. Nothing in `<WT>` is ever committed or pushed.
+**Worktree.** Find the main repo once: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` is `<MAIN>`; the worktree `<WT>` is `<MAIN>`'s parent directory plus `/<MAIN's directory name>-repro-<slug>` (`<slug>` = 2–4 lowercase words of the bug, joined by hyphens). Shell variables don't survive between {{#if codex}}shell calls{{else}}Bash calls{{/if}}, so write both as **literal paths** in every command. `git -C <MAIN> fetch origin {{baseBranch}}`, then `git -C <MAIN> worktree add --detach <WT> origin/{{baseBranch}}`. Nothing in `<WT>` is ever committed or pushed.
 
-**Reproducer.** Start one sub-agent with `subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`:
+**Reproducer.** Start one sub-agent with {{#if codex}}the default agent role and model `{{models.advisors}}`{{else}}`subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`{{/if}}:
 
 ```
-Write a reproduction test for a bug in worktree <WT> (detached at origin/{{baseBranch}}). Start every Bash command with `cd <WT> &&` and use absolute paths under <WT>; never commit, push, switch branches or touch the main checkout.
+Write a reproduction test for a bug in worktree <WT> (detached at origin/{{baseBranch}}). Start every {{#if codex}}shell command{{else}}Bash command{{/if}} with `cd <WT> &&` and use absolute paths under <WT>; never commit, push, switch branches or touch the main checkout.
 Bug: <actual vs expected, trigger, area and module from the scope check>
 1. Install the area's dependencies exactly as the lockfile says (frozen/locked mode, no updates).
-2. Write the smallest test that shows the bug, in the area's existing test framework and in the test file where the fix's test belongs (follow CLAUDE.md and neighbouring tests). Assert the expected behaviour, so the test fails now and passes once the bug is fixed. No production code changes, no mocks of the unit under test.
-3. Run only that test, as .claude/skills/next-task-test/SKILL.md says under "Running a command". It must fail on an assertion that matches the reported symptom, not on a compile, import or setup error. At most 3 attempts.
+2. Write the smallest test that shows the bug, in the area's existing test framework and in the test file where the fix's test belongs (follow {{rulesFile}} and neighbouring tests). Assert the expected behaviour, so the test fails now and passes once the bug is fixed. No production code changes, no mocks of the unit under test.
+3. Run only that test, as {{skillsDir}}/next-task-test/SKILL.md says under "Running a command". It must fail on an assertion that matches the reported symptom, not on a compile, import or setup error. At most 3 attempts.
 Report, nothing else:
 REPRO: REPRODUCED | NOT REPRODUCED
 File: <path relative to the repo root> (new file or existing file)
@@ -47,10 +51,10 @@ Failure: <the failing assertion line and up to 10 output lines>
 Notes: <for NOT REPRODUCED: what you tried and what happened instead>
 ```
 
-Check the report: the failure must match the reported symptom. If it fails for another reason, send the reproducer that reason once (SendMessage).
+Check the report: the failure must match the reported symptom. If it fails for another reason, send the reproducer that reason once ({{#if codex}}a follow-up message to it{{else}}SendMessage{{/if}}).
 
 - **REPRODUCED** and the test is at most about 60 lines: go on.
-- **NOT REPRODUCED**, or the test is much larger: ask the user (AskUserQuestion): "File without a reproduction" (the bead says what was tried) or "Stop". If they add details instead, run the reproducer again with them.
+- **NOT REPRODUCED**, or the test is much larger: ask the user ({{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}}): "File without a reproduction" (the bead says what was tried) or "Stop". If they add details instead, run the reproducer again with them.
 
 **Clean up** in every case before step 4: `cd <WT> && git status --short`, delete the files the reproducer added and `git -C <WT> checkout -- <files>` the ones it changed (this worktree is yours and throwaway), then `git -C <MAIN> worktree remove <WT>` (never `--force`). If the removal fails, report the path and what is left in it.
 
@@ -72,7 +76,7 @@ Fails with: <assertion line>" \
 ```
 
 - Priority: 1 for security, data loss or a broken main flow; 2 for other user-visible bugs; 3 for minor ones. Tell the user at once about a priority 1.
-- `model:` by the Model Policy in CLAUDE.md; when unsure `{{models.implementers.default}}`:
+- `model:` by the Model Policy in {{rulesFile}}; when unsure `{{models.implementers.default}}`:
   {{modelRules}}
 - Without a reproduction: the description says "Not reproduced" with what was tried, and the first acceptance criterion is "a test that reproduces the bug fails before the fix and passes after it".
 
@@ -80,4 +84,4 @@ Then `bd dolt push` (on a rejection: `bd dolt pull`, then push again; report if 
 
 ## Report
 
-Keep it short: the bead ID, title and priority, REPRODUCED or not (test name and failing line), the regression source if found, and the next step: `/next-task-beads <id>`.
+Keep it short: the bead ID, title and priority, REPRODUCED or not (test name and failing line), the regression source if found, and the next step: `{{cmd}}next-task-beads <id>`.

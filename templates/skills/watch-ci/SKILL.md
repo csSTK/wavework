@@ -1,10 +1,14 @@
 ---
 name: watch-ci
-description: Watch the GitHub Actions run(s) for the current commit, branch or a given run ID and report the result, with the failing job, step and error tail on failure. Read-only. Use when the user says "watch ci", "check ci", "did the build pass" or /watch-ci.
+description: Watch the GitHub Actions run(s) for the current commit, branch or a given run ID and report the result, with the failing job, step and error tail on failure. Read-only. Use when the user says "watch ci", "check ci", "did the build pass" or {{cmd}}watch-ci.
 ---
 
 # watch-ci
 
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
+
+{{/if}}
 Argument (optional): a numeric run ID or a branch name. Default: the runs for `HEAD` on the current branch.
 
 **Read-only.** Only `gh auth status`, `gh run list`, `gh run view` and `gh run watch` are used. Never re-run or cancel runs, edit code, commit or push. A bead is filed only after the user says yes.
@@ -19,13 +23,13 @@ Argument (optional): a numeric run ID or a branch name. Default: the runs for `H
 - Numeric argument: that run ID.
 - Branch name argument: `gh run list --branch <name> --limit 5 --json databaseId,workflowName,status,conclusion,url,headSha`, take the newest run(s).
 - No argument: `sha=$(git rev-parse HEAD)`, then `gh run list --commit "$sha" --json databaseId,workflowName,status,conclusion,url`.
-  - No runs yet (just pushed): retry up to 5 times, ~10 seconds apart, using a background command or Monitor, not a foreground `sleep`.
+  - No runs yet (just pushed): retry up to 5 times, ~10 seconds apart, {{#if codex}}with `sleep 10` between tries{{else}}using a background command or Monitor, not a foreground `sleep`{{/if}}.
   - Still none: say so. Also check whether HEAD is pushed (`git branch -r --contains "$sha"`); if not, say "HEAD is not pushed, so no run exists." Pull requests only start runs on the PR head commit.
 
 ## 3. Watch
 
 - Completed runs need no waiting.
-- For every `queued` or `in_progress` run (matrix jobs and several workflows included), run `gh run watch <id> --exit-status` in the background (`run_in_background`) or via Monitor, so the session is not blocked. Never use a foreground `sleep`. Wait for all runs.
+- For every `queued` or `in_progress` run (matrix jobs and several workflows included), run `gh run watch <id> --exit-status` {{#if codex}}in the foreground, one run after the other (each returns when its run ends){{else}}in the background (`run_in_background`) or via Monitor, so the session is not blocked. Never use a foreground `sleep`{{/if}}. Wait for all runs.
 
 ## 4. Report
 
@@ -35,7 +39,7 @@ On failure: `gh run view <id> --log-failed`, then show only the failing job, the
 
 ## 5. On failure: offer a bug bead
 
-Ask the user (AskUserQuestion) whether to file a bug bead. Only on yes:
+Ask the user ({{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}}) whether to file a bug bead. Only on yes:
 
 `bd create -t bug` with the run URL, failing job and step, and the log excerpt in the description.
 

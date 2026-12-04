@@ -1,22 +1,26 @@
 ---
 name: next-task-plan
-description: Steps 2 and 4 of /next-task and /next-task-beads. Validates the beads of a work set (an epic's children or a list of beads), then plans the implementation as parallel waves with a model and file set per child task, plus the hand-off prompt for implementer sub-agents. Normally invoked by the next-task skill, not directly.
+description: Steps 2 and 4 of {{cmd}}next-task and {{cmd}}next-task-beads. Validates the beads of a work set (an epic's children or a list of beads), then plans the implementation as parallel waves with a model and file set per child task, plus the hand-off prompt for implementer sub-agents. Normally invoked by the next-task skill, not directly.
 ---
 
 # next-task-plan
 
-The **work set** is either an epic's children (`/next-task`) or the beads passed to `/next-task-beads`. Below, "child" means a bead of the work set and "inside the set" replaces "inside the epic".
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
+
+{{/if}}
+The **work set** is either an epic's children (`{{cmd}}next-task`) or the beads passed to `{{cmd}}next-task-beads`. Below, "child" means a bead of the work set and "inside the set" replaces "inside the epic".
 
 ## Part 1: Check the beads tasks
 
-1. Epic run: `bd show <epic>` must be an epic that's `open` or `in_progress`, and `bd list --parent <epic>` lists the children. Bead run: each given ID must exist and must not be an epic (point to `/next-task` for those).
+1. Epic run: `bd show <epic>` must be an epic that's `open` or `in_progress`, and `bd list --parent <epic>` lists the children. Bead run: each given ID must exist and must not be an epic (point to `{{cmd}}next-task` for those).
 2. Ignore beads that are already `closed`. On a rerun, `blocked` children count as open: re-plan them and reclaim each with `bd update <id> --status in_progress` before handing it off.
 3. For each open child, `bd show <child>` must have:
    - a clear description and testable acceptance criteria
    - a {{modelLabelsOr}} label
    - no unresolved open decision
 
-   If any child fails this, **stop** and tell the user which child and what's missing. Suggest `/text-to-task` to fix it. Don't patch the beads yourself.
+   If any child fails this, **stop** and tell the user which child and what's missing. Suggest `{{cmd}}text-to-task` to fix it. Don't patch the beads yourself.
 4. Blockers outside the set, from `bd dep list <child>`: if a child depends on an issue outside the set that's still open, **stop** and report it.
 5. If no open children are left, skip straight to `next-task-finish`. Its job is then only to close the epic (bead run: report that nothing is left and remove the empty worktree).
 
@@ -34,7 +38,7 @@ Search the code for the paths named in each child to work out the **file set** e
 
 Build **waves**:
 - Wave 1 holds the children with no open dependencies inside the epic. The next wave holds the children whose dependencies are all in earlier waves. Continue the same way.
-- Children in the same wave run in parallel only if their file sets don't overlap. Shared files count as overlapping: build and dependency manifests (lockfiles included), shared configuration, `CLAUDE.md`, `README.md`. If two overlap, move one into the next wave.
+- Children in the same wave run in parallel only if their file sets don't overlap. Shared files count as overlapping: build and dependency manifests (lockfiles included), shared configuration, `{{rulesFile}}`, `README.md`. If two overlap, move one into the next wave.
   {{#if codeMap}}
   {{#if codeMap.folder}}
   - Exception: Code Map lines in the module files under `{{codeMap.path}}/` (`index.md` changes only when a module file is added or removed). Tell parallel agents to edit only their own lines; you resolve conflicts while committing.
@@ -50,7 +54,7 @@ Show the plan to the user as a short table: wave, child, model, file set, plus t
 Use the agent matching the label ({{implementerAgentsOr}}) and send this prompt:
 
 ```
-Implement bead <child-id> in worktree <absolute worktree path> on branch <branch>. Work only there: start every Bash command with `cd <worktree> &&`, use absolute paths under it, never switch branches. Follow .claude/skills/next-task-implement/SKILL.md exactly.
+Implement bead <child-id> in worktree <absolute worktree path> on branch <branch>. Work only there: start every {{#if codex}}shell command{{else}}Bash command{{/if}} with `cd <worktree> &&`, use absolute paths under it, never switch branches. Follow {{skillsDir}}/next-task-implement/SKILL.md exactly.
 Your file set: <paths>. Other agents are working in parallel on: <other children's paths>. Don't touch those.
 Do not commit, push or close the bead. Report back as that skill describes, including out-of-scope findings.
 ```

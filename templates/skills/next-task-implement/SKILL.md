@@ -1,17 +1,21 @@
 ---
 name: next-task-implement
-description: The sequence an implementer sub-agent follows for one beads child task during /next-task. Check worktree, understand, write tests, code, e2e, run focused tests, report. Each step is its own skill. Read by {{implementerAgentsPlain}}.
+description: The sequence an implementer sub-agent follows for one beads child task during {{cmd}}next-task. Check worktree, understand, write tests, code, e2e, run focused tests, report. Each step is its own skill. Read by {{implementerAgentsPlain}}.
 ---
 
 # next-task-implement
 
-You implement exactly one child bead. You don't plan, redesign or widen the scope. Read each step's skill (`.claude/skills/<name>/SKILL.md`) and follow it in order.
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
+
+{{/if}}
+You implement exactly one child bead. You don't plan, redesign or widen the scope. Read each step's skill (`{{skillsDir}}/<name>/SKILL.md`) and follow it in order.
 {{#if dashboard}}
 
 Record: at the start of steps 2–5, `cd <worktree> && node .claude/wavework/dashboard/record.mjs agent-step --bead <id> --skill <step skill> 2>/dev/null || true` (e.g. `--skill next-task-write-tests`), so the dashboard shows which step you are in. Fire-and-forget: never wait on or react to it.
 {{/if}}
 
-0. **Check the worktree.** Your prompt names a worktree path and a branch. Work only there: start every Bash command with `cd <worktree> &&`, use absolute paths under it for Read/Edit/Write, and never run `git switch`/`checkout`.
+0. **Check the worktree.** Your prompt names a worktree path and a branch. Work only there: start every {{#if codex}}shell command{{else}}Bash command{{/if}} with `cd <worktree> &&`, use absolute paths under it for Read/Edit/Write, and never run `git switch`/`checkout`.
    - Run `cd <worktree> && git rev-parse --show-toplevel && git branch --show-current`. If either doesn't match the prompt, **stop** and report it. Don't write anything.
    - Repeat this check right before reporting back.
    - **The worktree is shared** with the other implementers of your wave. Never run `git stash`, `git reset`, `git checkout -- <file>`, `git clean` or anything else that touches files outside your file set, and never stop processes you didn't start yourself: no `pkill`/`pgrep`/`killall` by name or pattern, since other agents' test runs match the same pattern. Wait for and stop only your own commands, as `next-task-test` says.
@@ -26,7 +30,7 @@ Record: at the start of steps 2–5, `cd <worktree> && node .claude/wavework/das
    {{else}}
    - Search the code for the files the bead names or implies. Read only what you need.
    {{/if}}
-   - If the acceptance criteria are unclear or contradict CLAUDE.md, stop and report. Don't guess.
+   - If the acceptance criteria are unclear or contradict {{rulesFile}}, stop and report. Don't guess.
 2. **Write tests:** `next-task-write-tests`. The tests must fail first.
 3. **Implement:** `next-task-code`. Makes the tests pass{{#if codeMap}}{{#if codeMap.folder}} and updates your lines in the module file{{else}} and updates your `{{codeMap.path}}` lines{{/if}}{{/if}}.
 4. **E2E:** `next-task-e2e`. Adds or extends specs for the user-visible flow, or reports n/a.

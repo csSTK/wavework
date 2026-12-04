@@ -1,0 +1,19 @@
+{
+  "target": "codex",
+  "baseBranch": "main",
+  "checks": [
+    { "name": "app", "dir": ".", "whenPaths": ["src/", "test/"], "focused": "npm test -- <changed test files>", "full": "npm test" }
+  ],
+  "models": {
+    "planning": "gpt-6.2-sol",
+    "orchestration": "gpt-6.2-sol",
+    "advisors": "gpt-6.1-sol",
+    "implementers": {
+      "default": "gpt-6.1-sol",
+      "rules": {
+        "gpt-6-luna": "Small, well-specified, low-risk changes: boilerplate, renames, config tweaks, docs, straightforward tests.",
+        "gpt-6.1-sol": "Everything else: multi-file features, non-trivial logic, debugging, refactors. When unsure, use gpt-6.1-sol."
+      }
+    }
+  }
+}

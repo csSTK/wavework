@@ -31,6 +31,10 @@ The goldens are rendered with `test/fixtures/shipir-file-layout.wavework.json` (
 
 `guards` and `stack` are wavework additions with no Shipir counterpart. Every line they add sits behind `{{#if hasGuards}}` or `{{#if stack}}`, and the golden config has neither, so the golden diffs don't change; `test/templates.test.mjs` checks that nothing about them renders without the config and covers the rendered text with both. They touch `next-task-test` (sections **Guards** and **Real stack**, the real-stack line of `full`), `next-task-finish` (guards after every rebase, the real-stack line in the gate report), `next-task-e2e` (the `e2e:real` journey bead), `next-task-write-tests`, `next-task-implement`, `next-task` and `next-task-review` (the journey bead as a red-before-green exception), `text-to-task` (the journey child) and `pr-review` (guards after the rebase, the real-stack suite in the whole suite).
 
+## Codex target (0.10.0)
+
+The templates name the target-specific parts through variables whose Claude values are the old literal text: `{{rulesFile}}` (`CLAUDE.md`), `{{skillsDir}}` (`.claude/skills`), `{{agentsDir}}` (`.claude/agents`), `{{cmd}}` (`/`) and `{{args}}` (`` `$ARGUMENTS` ``). Claude Code tools (AskUserQuestion, `subagent_type`, `run_in_background`, Monitor, SendMessage, the scratchpad) sit in `{{#if codex}}...{{else}}<unchanged Claude text>{{/if}}` blocks, and each skill has a `{{#if codex}}` note under its title. The golden diffs therefore don't change, and `test/claude-output.test.mjs` checks the complete Claude output byte for byte. `templates/agents/implementer.toml` repeats the body of `implementer.md`; `test/codex.test.mjs` checks that the two render the same instructions. See `docs/codex.md`.
+
 ## Intended differences per skill
 
 ## next-task

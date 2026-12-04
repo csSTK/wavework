@@ -25,7 +25,9 @@ const base = (target) => target.split('/').pop();
 const byBase = (targets) => Object.fromEntries(targets.map((t) => [base(t.target), t]));
 
 test('templateTargets covers every template file exactly once', () => {
-  const targets = templateTargets(shipirConfig);
+  // The Claude and the Codex target together use every template (the Codex agent template only with "target": "codex").
+  const codexConfig = validateConfig(JSON.parse(readFileSync(at('examples', 'codex.wavework.json'), 'utf8')));
+  const targets = [...templateTargets(shipirConfig), ...templateTargets(codexConfig)];
   const listed = targets.map((t) => t.template).sort();
   const onDisk = [];
   const walk = (dir) => {

@@ -61,3 +61,28 @@ function refuseSymlinks(path, rel, name) {
   if (st.isSymbolicLink()) throw unsafe(rel, `"${name}" is a symlink`);
   return st;
 }
+
+/**
+ * Repository folders besides `.claude/` that wavework may write to: where Codex looks for skills (`.agents/skills/`)
+ * and agents (`.codex/agents/`). Only the Codex target uses them.
+ */
+export const OUTSIDE_ROOTS = ['.agents', '.codex'];
+
+/**
+ * Resolves a lock key. A key is relative to `.claude/` (every Claude Code file, so their lock entries are unchanged),
+ * or `../<root>/<path>` for a file in one of OUTSIDE_ROOTS, which is checked like safeResolve with that folder as the
+ * base: no symlinks on the way (including the folder itself), no `..` below it.
+ *
+ * @param {string} claudeDir absolute path of `<repo>/.claude`
+ * @param {unknown} key lock key
+ * @returns {{ abs: string, base: string }} the absolute path and the folder it must stay in
+ */
+export function resolveKey(claudeDir, key) {
+  if (typeof key === 'string' && key.startsWith('../')) {
+    const [root, ...rest] = key.slice(3).split('/');
+    if (!OUTSIDE_ROOTS.includes(root) || rest.length === 0) throw unsafe(key, `outside .claude/ only ${OUTSIDE_ROOTS.map((r) => `${r}/`).join(' and ')} are allowed`);
+    const base = join(claudeDir, '..', root);
+    return { abs: safeResolve(base, rest.join('/'), { allowReserved: true }), base };
+  }
+  return { abs: safeResolve(claudeDir, key), base: claudeDir };
+}
