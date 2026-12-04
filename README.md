@@ -88,6 +88,8 @@ The configuration is `.claude/wavework.json`. It names the base branch, the test
 
 Optional `codeMap` points the agents at a map of the codebase: a single file (`"path": "docs/CODE_MAP.md"`) or, for larger repositories, a folder with an `index.md` and one short-entry file per module (`"path": "docs/code-map"`, optional `maxDescription`, default 160). The folder layout also installs a checker, `.claude/scripts/code-map-check.mjs`, that `next-task-finish` runs before committing. Optional `tracker.idPrefix` names your bead ID prefix for it.
 
+Two optional parts guard the push. `guards` are your own pre-push checks, such as clashing migration versions, run after the last rebase ([docs/guards.md](docs/guards.md) has recipes for Flyway, Alembic, API snapshots and case collisions). `stack` starts your real backend and database for end-to-end tests without a faked API: each epic gets a real-stack journey test, and the final gate runs the suite ([docs/real-stack.md](docs/real-stack.md)).
+
 Every field, its default and its validation rules are in [docs/config.md](docs/config.md). A complete example for a multi-area project is [examples/shipir.wavework.json](examples/shipir.wavework.json).
 
 ## Upgrading

@@ -352,3 +352,60 @@ test('findings-triage: checks against origin, never closes security findings as 
   assert.match(out, /"Apply all"/);
   assert.match(out, /four/);
 });
+
+// ---------- guards and the real stack (0.9.0): opt-in, nothing rendered without them ----------
+
+const GUARD = { name: 'flyway-versions', whenPaths: ['backend/db/migration/'], command: 'node scripts/check-migrations.mjs' };
+const STACK = { up: 'scripts/stack.sh up', e2e: 'pnpm e2e:real', down: 'scripts/stack.sh down', whenPaths: ['backend/', 'frontend/src/'] };
+const fullContext = buildContext(validateConfig({
+  ...minimalRaw, dashboard: { enabled: false },
+  checks: [{ ...minimalRaw.checks[0], e2e: 'pnpm e2e' }],
+  guards: [GUARD], stack: STACK,
+}));
+
+test('guards and stack: nothing about them is rendered without the config', () => {
+  for (const skill of SKILLS) {
+    const out = rendered(skill, minimalContext);
+    assert.doesNotMatch(out, /\bguards\b|real-stack|real stack|e2e:real|WAVEWORK_RUN|WAVEWORK_BASE/i, skill);
+  }
+});
+
+test('guards: next-task-test lists them with their trigger paths and environment; finish runs them after every rebase', () => {
+  const test_ = rendered('next-task-test', fullContext);
+  const section = test_.slice(test_.indexOf('## Guards'), test_.indexOf('## Real stack'));
+  assert.match(section, /- `flyway-versions` \(changed files under `backend\/db\/migration\/`\): `node scripts\/check-migrations\.mjs`/);
+  assert.match(section, /WAVEWORK_BASE=origin\/main/);
+  assert.match(section, /WAVEWORK_CHANGED/);
+  assert.match(section, /never edit a guard or its script/);
+  const finish = rendered('next-task-finish', fullContext);
+  const step1 = finish.slice(finish.indexOf('1. **Rebase'), finish.indexOf('2. **Full test gate'));
+  assert.match(step1, /Then run the guards \(`next-task-test`, \*\*Guards\*\*\)\. A failing guard stops the run/);
+  assert.match(finish, /rebase again \(step 1, guards included; conflicts stop\)/);
+  assert.match(rendered('pr-review', fullContext), /Rebased or not, then run the guards[^\n]*counts as a test failure caused by the PR \(step 7\)/);
+});
+
+test('stack: one up/e2e/down sequence, down always; full runs it when its paths change; pr-review always', () => {
+  const test_ = rendered('next-task-test', fullContext);
+  const section = test_.slice(test_.indexOf('## Real stack'), test_.indexOf('## Report'));
+  assert.match(section, /1\. `scripts\/stack\.sh up`[\s\S]*2\. `pnpm e2e:real`[\s\S]*3\. `scripts\/stack\.sh down`: \*\*always\*\*/);
+  assert.match(section, /WAVEWORK_RUN/);
+  assert.match(section, /same `flock` as full runs/);
+  assert.match(test_, /When a changed path starts with one of `backend\/`, `frontend\/src\/`, also run the \*\*Real stack\*\* suite/);
+  const suite = rendered('pr-review', fullContext).split('## Whole test suite')[1];
+  assert.match(suite, /Then the real-stack suite[^\n]*`scripts\/stack\.sh down` in every case/);
+  assert.match(rendered('next-task-finish', fullContext), /\(the real-stack suite as its own line\)/);
+});
+
+test('stack: text-to-task plans one last e2e:real child; only it writes real-stack specs, as a red-green exception', () => {
+  const plan = rendered('text-to-task', fullContext);
+  assert.match(plan, /add one last child "Real-stack journey test: <feature>" with the labels `e2e:real` and `model:sonnet`, depending on every other child/);
+  const e2e = rendered('next-task-e2e', fullContext);
+  assert.match(e2e, /## Real-stack journey test \(beads labelled `e2e:real`\)/);
+  assert.match(e2e, /Only this bead writes real-stack specs/);
+  assert.match(e2e, /never call a real external service/);
+  assert.match(e2e, /exception: real-stack/);
+  assert.match(rendered('next-task-implement', fullContext), /exception: <refactor\|docs\|config\|real-stack>/);
+  assert.match(rendered('next-task-write-tests', fullContext), /the `e2e:real` journey bead/);
+  assert.match(rendered('next-task', fullContext), /or the `e2e:real` journey bead\), where/);
+  assert.match(rendered('next-task-review', fullContext), /or the `e2e:real` journey bead\)/);
+});

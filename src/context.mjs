@@ -103,6 +103,17 @@ function redGreenAreas(checks) {
   }).join('\n');
 }
 
+/** One line per guard: name, the paths that trigger it, the command. */
+function guardsList(guards) {
+  return guards.map((g) => `- ${code(g.name)} (changed files under ${g.whenPaths.map(code).join(', ')}): ${code(g.command)}`).join('\n');
+}
+
+/** The real stack's commands and trigger paths, or false without a `stack` config. */
+function stackContext(stack) {
+  if (!stack) return false;
+  return { up: stack.up, e2e: stack.e2e, down: stack.down, paths: stack.whenPaths.map(code).join(', ') };
+}
+
 const SCOPE_TEXT = { bead: 'each bead', branch: 'branch review', both: 'each bead and branch review' };
 
 /** Markdown table of the review lenses, the built-in code lens first. */
@@ -179,5 +190,8 @@ export function buildContext(config, options = {}) {
     reviewLenses: lensTable(config),
     lensNamesPipe: [CODE_LENS, ...config.review.lenses.map((l) => l.name)].join('|'),
     fullGateSkipPaths: config.fullGate.skipPaths.length ? config.fullGate.skipPaths.map(code).join(', ') : '',
+    hasGuards: (config.guards ?? []).length > 0,
+    guardsList: guardsList(config.guards ?? []),
+    stack: stackContext(config.stack),
   };
 }

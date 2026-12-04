@@ -27,6 +27,10 @@ Identical to Shipir with its config: `next-task-beads`. This holds for any direc
 
 The goldens are rendered with `test/fixtures/shipir-file-layout.wavework.json` (single-file `codeMap.path` `docs/CODE_MAP.md`), so they keep recording the file layout, which renders exactly as in 0.1.x. `examples/shipir.wavework.json` uses the folder layout (`docs/code-map`); `test/templates.test.mjs` checks that it differs from the fixture only in `codeMap`. The folder layout changes the code map wording in `next-task-code`, `next-task-implement`, `next-task-plan`, `next-task-finish`, `next-task-review`, `text-to-task` and the implementer agents (`{{#if codeMap.folder}}`): index first, then only the module file; the checker (`templates/scripts/code-map-check.mjs`, ported from Shipir's `tools/code-map/check.mjs`) is installed verbatim as `.claude/scripts/code-map-check.mjs` and its tests (`test/code-map-check.test.mjs`) run against the rendered script. These folder-layout texts are not part of the Shipir golden; they are covered by the rendering tests in `test/templates.test.mjs`.
 
+## Guards and the real stack (0.9.0)
+
+`guards` and `stack` are wavework additions with no Shipir counterpart. Every line they add sits behind `{{#if hasGuards}}` or `{{#if stack}}`, and the golden config has neither, so the golden diffs don't change; `test/templates.test.mjs` checks that nothing about them renders without the config and covers the rendered text with both. They touch `next-task-test` (sections **Guards** and **Real stack**, the real-stack line of `full`), `next-task-finish` (guards after every rebase, the real-stack line in the gate report), `next-task-e2e` (the `e2e:real` journey bead), `next-task-write-tests`, `next-task-implement`, `next-task` and `next-task-review` (the journey bead as a red-before-green exception), `text-to-task` (the journey child) and `pr-review` (guards after the rebase, the real-stack suite in the whole suite).
+
 ## Intended differences per skill
 
 ## next-task

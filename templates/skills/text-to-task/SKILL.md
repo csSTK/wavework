@@ -83,6 +83,10 @@ Never paste one seat's answer into another seat's prompt: independent answers ar
 - For UI children (files under {{uiPaths}}): name `{{uiSkill.name}}` in the description and add an acceptance criterion that the UI follows the {{uiSkill.name}} skill. If the work needs a new library, say so explicitly in the child.
 {{/if}}
 - Respect the build order and the architecture rules in CLAUDE.md (for example a schema migration is its own child, ahead of the code that needs it).
+{{#if stack}}
+
+**Real-stack journey test.** When the epic changes something a user can see or do and touches files under {{stack.paths}}, add one last child "Real-stack journey test: <feature>" with the labels `e2e:real` and `model:{{models.implementers.default}}`, depending on every other child (`bd dep add "$TJ" "$T<n>"` for each). Acceptance: the epic's main journey and one error path pass against the real stack (`next-task-e2e`, "Real-stack journey test"). Skip it for backend-only, tooling and docs epics, and say so in the report.
+{{/if}}
 
 Wire ordering with dependencies between children (`bd dep add <later> <earlier>`) only where one truly needs the other first, so independent children stay parallelizable in `bd ready`.
 

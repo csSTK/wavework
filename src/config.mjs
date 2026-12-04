@@ -396,6 +396,47 @@ function review(v, path, errs) {
   return { lenses };
 }
 
+/** One pre-push guard: a project command that runs after the last rebase when the branch changes one of its paths. */
+function guard(v, path, errs) {
+  if (!obj(v, path, errs, ['name', 'whenPaths', 'command'])) return undefined;
+  return {
+    name: field(v, 'name', path, errs, (x, p, e) => {
+      if (typeof x === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(x)) return x;
+      e.push(`${p}: expected a short lowercase name (letters, digits, "-"), got ${JSON.stringify(x)}`);
+      return undefined;
+    }, { required: true }),
+    whenPaths: field(v, 'whenPaths', path, errs, (x, p, e) => strArray(x, p, e, { minItems: 1, item: relativePrefix }), { required: true }),
+    command: field(v, 'command', path, errs, str, { required: true }),
+  };
+}
+
+function guards(v, path, errs) {
+  if (!Array.isArray(v)) {
+    errs.push(`${path}: expected an array, got ${typeName(v)}`);
+    return undefined;
+  }
+  const seen = new Set();
+  return v.map((item, i) => {
+    const g = guard(item, `${path}[${i}]`, errs);
+    if (g?.name !== undefined) {
+      if (seen.has(g.name)) errs.push(`${path}[${i}].name: duplicate guard name "${g.name}"`);
+      seen.add(g.name);
+    }
+    return g;
+  });
+}
+
+/** The real stack for end-to-end tests without a faked API: start, run the suite, stop. Commands run from the repo root. */
+function stack(v, path, errs) {
+  if (!obj(v, path, errs, ['up', 'e2e', 'down', 'whenPaths'])) return undefined;
+  return {
+    up: field(v, 'up', path, errs, str, { required: true }),
+    e2e: field(v, 'e2e', path, errs, str, { required: true }),
+    down: field(v, 'down', path, errs, str, { required: true }),
+    whenPaths: field(v, 'whenPaths', path, errs, (x, p, e) => strArray(x, p, e, { minItems: 1, item: relativePrefix }), { required: true }),
+  };
+}
+
 /**
  * The review lenses besides the built-in code lens: `review.lenses` when configured, else security (always offered)
  * plus UI design per bead and UX per branch when a `uiSkill` is configured.
@@ -419,7 +460,7 @@ export function defaultLenses(config) {
   return lenses;
 }
 
-const TOP_LEVEL = ['baseBranch', 'worktree', 'checks', 'models', 'tracker', 'codeMap', 'uiSkill', 'findings', 'attribution', 'dashboard', 'review', 'fullGate'];
+const TOP_LEVEL = ['baseBranch', 'worktree', 'checks', 'models', 'tracker', 'codeMap', 'uiSkill', 'findings', 'attribution', 'dashboard', 'review', 'fullGate', 'guards', 'stack'];
 
 /**
  * Validates a parsed wavework config and fills defaults. Pure: does not touch the file system.
@@ -448,7 +489,7 @@ function validate(raw, file) {
     dashboard: field(raw, 'dashboard', '', errs, dashboard, { fallback: DEFAULTS.dashboard }),
     fullGate: field(raw, 'fullGate', '', errs, fullGate, { fallback: DEFAULTS.fullGate }),
   };
-  for (const [key, check] of [['codeMap', codeMap], ['uiSkill', uiSkill]]) {
+  for (const [key, check] of [['codeMap', codeMap], ['uiSkill', uiSkill], ['guards', guards], ['stack', stack]]) {
     if (key in raw) config[key] = check(raw[key], key, errs);
   }
   config.review = 'review' in raw ? field(raw, 'review', '', errs, review) : { lenses: defaultLenses(config) };
