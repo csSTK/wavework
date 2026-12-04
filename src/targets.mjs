@@ -52,6 +52,8 @@ export const DASHBOARD_FILES = [
 
 const SCRIPTS = ['red-green-check.sh', 'red-green-check.test.sh'];
 const AGENT_TEMPLATE = 'agents/implementer.md';
+/** Codex agent file: the same instructions as AGENT_TEMPLATE in TOML (test/codex.test.mjs keeps the two in step). */
+const CODEX_AGENT_TEMPLATE = 'agents/implementer.toml';
 const SAFE_MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** A JSON string is a valid YAML double-quoted scalar, so rule texts with ": ", quotes or "#" cannot break the frontmatter. */
@@ -62,9 +64,11 @@ function agentDescription(rule) {
 }
 
 export function templateTargets(config) {
+  // Codex reads skills from .agents/skills/ and agents from .codex/agents/*.toml; everything else stays in .claude/.
+  const codex = config.target === 'codex';
   const entries = SKILLS.map((name) => ({
     template: `skills/${name}/SKILL.md`,
-    target: `.claude/skills/${name}/SKILL.md`,
+    target: `${codex ? '.agents' : '.claude'}/skills/${name}/SKILL.md`,
     vars: {},
     mode: 0o644,
   }));
@@ -73,8 +77,8 @@ export function templateTargets(config) {
   for (const { model, rule, isDefault } of agents) {
     if (!SAFE_MODEL.test(model)) throw new Error(`implementer model "${model}" cannot be used as an agent file name (allowed: letters, digits, ".", "_", "-")`);
     entries.push({
-      template: AGENT_TEMPLATE,
-      target: `.claude/agents/implementer-${model}.md`,
+      template: codex ? CODEX_AGENT_TEMPLATE : AGENT_TEMPLATE,
+      target: codex ? `.codex/agents/implementer-${model}.toml` : `.claude/agents/implementer-${model}.md`,
       vars: { agent: { model, name: `implementer-${model}`, description: agentDescription(rule), rule: rule ?? '', isDefault, defaultName } },
       mode: 0o644,
     });

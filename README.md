@@ -73,6 +73,10 @@ Start these from Claude Code:
 
 The other `next-task-*` skills are steps that these commands use; you do not start them directly.
 
+### Codex
+
+wavework is made for Claude Code. For the OpenAI Codex CLI, set `"target": "codex"` in the config (start from [examples/codex.wavework.json](examples/codex.wavework.json)): the same skills go to `.agents/skills/`, the implementer agents to `.codex/agents/` as TOML, and the project rules come from `AGENTS.md`. Codex needs explicit model names and has no dashboard. Experimental; details in [docs/codex.md](docs/codex.md).
+
 ## Configuration
 
 The configuration is `.claude/wavework.json`. It names the base branch, the test commands of each area of the codebase and the model per role (`models.advisors`, default `sonnet`, is the model of the helper sub-agents that the council, `/bug-to-task`, `/retro` and `/findings-triage` start). The required fields are `baseBranch` and `checks`:

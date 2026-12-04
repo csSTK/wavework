@@ -5,19 +5,23 @@ description: Implement a whole beads epic end to end. Takes an epic ID, creates 
 
 # next-task
 
-Orchestrates one epic from branch to push. You coordinate; the implementer sub-agents write the code. **Model check first:** before any other step or tool call, check the session model. If it isn't {{orchestrationModelName}} (Model Policy in CLAUDE.md), stop, say so and suggest `/model {{models.orchestration}}`. Don't create branches or claim beads first.
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
 
-**Input:** an epic ID, optionally with the flag `--watch-ci` (`$ARGUMENTS`). Remove the flag, then take the rest as the epic ID. If the ID is missing, or `bd show <id>` says it isn't an epic, stop and ask for one, whatever flags were passed. A whole-branch review always runs before the push (step 7). Never pick an epic yourself.
+{{/if}}
+Orchestrates one epic from branch to push. You coordinate; the implementer sub-agents write the code. **Model check first:** before any other step or tool call, check the session model. If it isn't {{orchestrationModelName}} (Model Policy in {{rulesFile}}), stop, say so and suggest `/model {{models.orchestration}}`. Don't create branches or claim beads first.
 
-**By invoking this skill the user authorizes** for this epic: creating and deleting its branch and worktree, committing, pushing the branch to `{{baseBranch}}` (fast-forward only) and filing `finding` beads (under the standing findings epics, see `next-task-findings`). Nothing else: never force-push, never rewrite pushed history{{#if noAttribution}}, never add attribution lines (see CLAUDE.md){{/if}}.
+**Input:** an epic ID, optionally with the flag `--watch-ci` ({{args}}). Remove the flag, then take the rest as the epic ID. If the ID is missing, or `bd show <id>` says it isn't an epic, stop and ask for one, whatever flags were passed. A whole-branch review always runs before the push (step 7). Never pick an epic yourself.
+
+**By invoking this skill the user authorizes** for this epic: creating and deleting its branch and worktree, committing, pushing the branch to `{{baseBranch}}` (fast-forward only) and filing `finding` beads (under the standing findings epics, see `next-task-findings`). Nothing else: never force-push, never rewrite pushed history{{#if noAttribution}}, never add attribution lines (see {{rulesFile}}){{/if}}.
 
 ## Steps
 
-Each step lives in its own skill under `.claude/skills/`. Read that skill's `SKILL.md` and follow it. Stop and report to the user whenever a step says to stop. Don't skip ahead.
+Each step lives in its own skill under `{{skillsDir}}/`. Read that skill's `SKILL.md` and follow it. Stop and report to the user whenever a step says to stop. Don't skip ahead.
 
 **Keep your context small.** A run lasts hours and every tool output stays in your context. Run checks as `next-task-test` says (output to a log file, read only the summary and the failing tail), never read whole logs, and keep only the verdicts of sub-agent reports in your notes. Long work that only needs a verdict back (the full gate and its flake triage in `next-task-finish`) runs in a sub-agent.
 
-**Run lock:** `next-task-branch` locks the unit (the epic ID; for `/next-task-beads` the first bead ID) and gives you a token; keep it with `<WT>` in your notes. Release it exactly once when the run ends: `next-task-finish` does so after a successful push, and every stop in steps 1–7 (failed bead check or deps, failed plan, failed verification after the retry, review round 3 still failing, blocked child, any stop in `next-task-finish`) runs `cd "$MAIN" && node .claude/scripts/run-lock.mjs release <unit-id> --token <token>` before reporting. Exception: a stop because the lock is held by another run releases nothing. Waiting for the user's answer is not an end; the lock stays.
+**Run lock:** `next-task-branch` locks the unit (the epic ID; for `{{cmd}}next-task-beads` the first bead ID) and gives you a token; keep it with `<WT>` in your notes. Release it exactly once when the run ends: `next-task-finish` does so after a successful push, and every stop in steps 1–7 (failed bead check or deps, failed plan, failed verification after the retry, review round 3 still failing, blocked child, any stop in `next-task-finish`) runs `cd "$MAIN" && node .claude/scripts/run-lock.mjs release <unit-id> --token <token>` before reporting. Exception: a stop because the lock is held by another run releases nothing. Waiting for the user's answer is not an end; the lock stays.
 
 {{#if dashboard}}
 **Recording:** `Record:` lines call `node .claude/wavework/dashboard/record.mjs <event> --run <RUN> ...` from `<WT>` (record from `<WT>` while it exists; record the end of the run before the worktree is removed). `<RUN>` = the branch name with `/` replaced by `.` (e.g. `{{runIdExample}}`). Fire-and-forget: it always exits 0, never wait on or react to it. Fields: `.claude/wavework/dashboard/README.md`.
@@ -52,21 +56,21 @@ Record: every stop in steps 1–7 (failed bead check or deps, failed plan, faile
    - re-run `next-task-test` for its area
    - the report has a **Red before green** section (failing test name + assertion line, or an explicit allowed exception); if missing, treat it as a review must-fix and send it back to the implementer
    - **Red-green check:** after re-running `next-task-test` and before the review, run `.claude/scripts/red-green-check.sh <WT>` (it runs the child's new/changed tests against the pre-change code in a throwaway worktree; tests that need external services need them running). Exit 0 = ok, 1 = some test is `GREEN-ON-OLD`, 2 = tool/setup error (fix the cause and rerun; never treat as a pass). Pass its output to the reviewer. Skip only for a stated exception (pure refactor/docs/config{{#if stack}}, or the `e2e:real` journey bead{{/if}}), where it prints "no tests changed" anyway
-   - check the diff against the acceptance criteria and the CLAUDE.md rules (architecture, security{{#if uiSkill}}, and `{{uiSkill.name}}` for UI under {{uiPaths}}{{/if}})
-   - **Review:** run `next-task-review`: one fresh read-only reviewer per applicable lens, in parallel, merged into one list. `impl` must-fix items go back to the same implementer (SendMessage), then re-verify and review again; at most 3 review rounds per child. A `spec` must-fix item stops the child like a BLOCKED report (the bead needs fixing, not the code). Out-of-scope findings go to `next-task-findings`. If round 3 still has must-fix findings, stop that child uncommitted and hand off to the user with the open findings
+   - check the diff against the acceptance criteria and the {{rulesFile}} rules (architecture, security{{#if uiSkill}}, and `{{uiSkill.name}}` for UI under {{uiPaths}}{{/if}})
+   - **Review:** run `next-task-review`: one fresh read-only reviewer per applicable lens, in parallel, merged into one list. `impl` must-fix items go back to the same implementer ({{#if codex}}a follow-up message to it{{else}}SendMessage{{/if}}), then re-verify and review again; at most 3 review rounds per child. A `spec` must-fix item stops the child like a BLOCKED report (the bead needs fixing, not the code). Out-of-scope findings go to `next-task-findings`. If round 3 still has must-fix findings, stop that child uncommitted and hand off to the user with the open findings
    - after a review PASS, commit only that child's files: `git commit -m "<child title> (<child-id>)"`
    - **Findings:** run `next-task-findings` for the agent's reported findings and whatever your own review of the diff turned up outside the child's scope
    {{#if dashboard}}
    - Record: `child-end --bead <child> --result <committed|blocked> --redBeforeGreen <yes|exception>` after the commit, the BLOCKED handling or a review round 3 that still fails; `finding --bead <finding-id>` per filed finding
    {{/if}}
 
-   If **verification** fails or is incomplete (not review findings, which follow the review loop above), send the agent the concrete findings once (SendMessage). If it still isn't right, stop and report.
+   If **verification** fails or is incomplete (not review findings, which follow the review loop above), send the agent the concrete findings once ({{#if codex}}a follow-up message to it{{else}}SendMessage{{/if}}). If it still isn't right, stop and report.
 
    **If the agent reports BLOCKED** (retry cap in `next-task-implement`): `bd update <child> --status blocked --append-notes "<reason + failing output tail>"`. Leave its changes uncommitted, keep worktree and branch, and don't start any child that depends on it, directly or transitively. Continue the independent children. Don't start the next wave until every child in the current wave is committed or blocked.
-7. **When all sub-agents are finished:** if any child is blocked, don't run `next-task-finish`: stop and report the blocked children, skipped dependents and the worktree path. Rerunning `/next-task <epic-id>` resumes in that worktree (`next-task-branch`), picks up blocked and open children, and finishes then.{{#if dashboard}} Record the stop with `run-end --status blocked`.{{/if}} Otherwise `next-task-finish` (it includes the branch review). Rebase onto `origin/{{baseBranch}}`, final full test run, remaining findings, write the documentation, push to `{{baseBranch}}`, then close the beads, remove the worktree and branch and release the lock.
+7. **When all sub-agents are finished:** if any child is blocked, don't run `next-task-finish`: stop and report the blocked children, skipped dependents and the worktree path. Rerunning `{{cmd}}next-task <epic-id>` resumes in that worktree (`next-task-branch`), picks up blocked and open children, and finishes then.{{#if dashboard}} Record the stop with `run-end --status blocked`.{{/if}} Otherwise `next-task-finish` (it includes the branch review). Rebase onto `origin/{{baseBranch}}`, final full test run, remaining findings, write the documentation, push to `{{baseBranch}}`, then close the beads, remove the worktree and branch and release the lock.
 8. **Watch CI (optional):** only after step 7 has pushed `{{baseBranch}}` successfully.
    - With `--watch-ci`: run the `watch-ci` skill for `{{baseBranch}}` (branch argument `{{baseBranch}}`) right away.
-   - Without it: ask once with AskUserQuestion, "Skip" as the first and default option, and "Watch CI" second. On "Skip", don't watch.
+   - Without it: ask once with {{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}}, "Skip" as the first and default option, and "Watch CI" second. On "Skip", don't watch.
    - A CI failure never reopens beads, reverts or re-merges anything. Report it; `watch-ci` then offers its bug bead. Don't fix or re-run anything here.
 
 ## Report

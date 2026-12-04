@@ -1,16 +1,20 @@
 ---
 name: next-task-code
-description: Implement a beads task until its (already written) tests pass, within the assigned file set and the CLAUDE.md architecture and security rules. Used by implementer sub-agents in /next-task.
+description: Implement a beads task until its (already written) tests pass, within the assigned file set and the {{rulesFile}} architecture and security rules. Used by implementer sub-agents in {{cmd}}next-task.
 ---
 
 # next-task-code
 
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
+
+{{/if}}
 Write the production code that makes the tests from `next-task-write-tests` pass.
 
 - **Stay in your file set.** If you need to change a file outside it, stop and report why. Don't just change it.
-- **Follow CLAUDE.md:** its architecture, security and code-style rules apply to every line you write. If a rule and the bead disagree, stop and report. Don't guess.
+- **Follow {{rulesFile}}:** its architecture, security and code-style rules apply to every line you write. If a rule and the bead disagree, stop and report. Don't guess.
 {{#if uiSkill}}
-- **UI changes** (under {{uiPaths}}): read `.claude/skills/{{uiSkill.name}}/SKILL.md` first and apply it. Add no new UI library unless the bead names it.
+- **UI changes** (under {{uiPaths}}): read `{{skillsDir}}/{{uiSkill.name}}/SKILL.md` first and apply it. Add no new UI library unless the bead names it.
 {{/if}}
 - **Match the surrounding code style**, naming and comment density. No speculative abstractions, flags or configuration the bead doesn't ask for.
 - **Don't weaken tests to get green.** If a test turns out to be wrong, fix it and say why in the report.

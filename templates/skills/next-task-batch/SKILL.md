@@ -1,13 +1,17 @@
 ---
 name: next-task-batch
-description: Implement several beads epics in one run. Orders them by their dependencies, then runs the full /next-task pipeline for each epic one after another (each in its own worktree, each pushed to {{baseBranch}} before the next starts), and watches CI once at the end. Use when the user says "next-task-batch <epic-id> <epic-id> ..." or asks to implement multiple epics.
+description: Implement several beads epics in one run. Orders them by their dependencies, then runs the full {{cmd}}next-task pipeline for each epic one after another (each in its own worktree, each pushed to {{baseBranch}} before the next starts), and watches CI once at the end. Use when the user says "next-task-batch <epic-id> <epic-id> ..." or asks to implement multiple epics.
 ---
 
 # next-task-batch
 
-A loop over `next-task`. **Model check first:** before any other step or tool call, check the session model. If it isn't {{orchestrationModelName}} (Model Policy in CLAUDE.md), stop, say so and suggest `/model {{models.orchestration}}`. Don't create branches or claim beads first.
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
 
-**Input:** two or more epic IDs, optionally with the flag `--watch-ci` (`$ARGUMENTS`). Every epic's `next-task` run includes the whole-branch review before its push; an epic whose review leaves must-fix findings stops as in step 4. If any ID is missing or not an epic (`bd show`), stop and ask before starting anything; point to `/next-task-beads` for non-epic beads. Never add epics yourself.
+{{/if}}
+A loop over `next-task`. **Model check first:** before any other step or tool call, check the session model. If it isn't {{orchestrationModelName}} (Model Policy in {{rulesFile}}), stop, say so and suggest `/model {{models.orchestration}}`. Don't create branches or claim beads first.
+
+**Input:** two or more epic IDs, optionally with the flag `--watch-ci` ({{args}}). Every epic's `next-task` run includes the whole-branch review before its push; an epic whose review leaves must-fix findings stops as in step 4. If any ID is missing or not an epic (`bd show`), stop and ask before starting anything; point to `{{cmd}}next-task-beads` for non-epic beads. Never add epics yourself.
 
 **By invoking this skill the user authorizes** for each listed epic what `next-task` authorizes for one. Nothing more.
 
@@ -20,7 +24,7 @@ A loop over `next-task`. **Model check first:** before any other step or tool ca
    Record: `<BATCH-RUN>` = `batch.<first epic id in the final order>`. Right after `next-task-branch` creates the first epic's worktree, from that `<WT>`: `node .claude/wavework/dashboard/record.mjs run-start --run <BATCH-RUN> --kind batch --units <epic ids>` (no `--worktree`, so a cwd lookup never matches the batch run). Each epic's `run-start` adds `--parent <BATCH-RUN>`; its `run-end` for the batch is in `next-task-finish`.
    {{/if}}
 4. **When an epic stops** (failed gate, blocked child, review still failing after 3 rounds, open must-fix findings of the branch review, conflict, unclear bead, rejected push): leave its branch and worktree as they are, mark it stopped, and also skip every later epic that depends on it. Continue with the independent ones. Never retry or resolve a stopped epic yourself.
-5. **Watch CI once** after the last epic, only if at least one was pushed: with `--watch-ci` run `watch-ci` for `{{baseBranch}}`; without it ask once with AskUserQuestion ("Skip" first and default, "Watch CI" second).
+5. **Watch CI once** after the last epic, only if at least one was pushed: with `--watch-ci` run `watch-ci` for `{{baseBranch}}`; without it ask once with {{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}} ("Skip" first and default, "Watch CI" second).
 
 ## Report
 

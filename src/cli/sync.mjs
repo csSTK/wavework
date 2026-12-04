@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildContext } from '../context.mjs';
 import { render } from '../render.mjs';
-import { safeResolve } from './safe-path.mjs';
+import { OUTSIDE_ROOTS, resolveKey, safeResolve } from './safe-path.mjs';
 import { mergeHooks, parseHookDefs } from './hooks.mjs';
 import { lineDiffStat } from './diff-stat.mjs';
 
@@ -41,6 +41,16 @@ export async function defaultTargets() {
 }
 
 const TARGET_PREFIX = '.claude/';
+
+/**
+ * Lock key of a provider target: relative to `.claude/` for `.claude/...` (as before the Codex target),
+ * `../.agents/...` or `../.codex/...` for the Codex folders; anything else is refused.
+ */
+function targetKey(target) {
+  if (target.startsWith(TARGET_PREFIX)) return target.slice(TARGET_PREFIX.length);
+  if (OUTSIDE_ROOTS.some((r) => target.startsWith(`${r}/`))) return `../${target}`;
+  throw new Error(`unsafe path ${JSON.stringify(target)}: targets must be inside ${TARGET_PREFIX} (or ${OUTSIDE_ROOTS.map((r) => `${r}/`).join(', ')})`);
+}
 const TMP_SUFFIX = '.wavework-tmp';
 
 /** `<file>.wavework-new` and the temp files are wavework's own; no target or lock entry may use those names. */
@@ -62,8 +72,7 @@ export function renderTargets(config, provider, templatesDir, repoName) {
   const context = buildContext(config, { repoName });
   return provider(config).map((t) => {
     if (typeof t?.template !== 'string' || typeof t?.target !== 'string') throw new Error('invalid target definition (template and target must be strings)');
-    if (!t.target.startsWith(TARGET_PREFIX)) throw new Error(`unsafe path ${JSON.stringify(t.target)}: targets must be inside ${TARGET_PREFIX}`);
-    const target = t.target.slice(TARGET_PREFIX.length);
+    const target = targetKey(t.target);
     refuseInternalSuffix(target);
     if (seen.has(target.toLowerCase())) throw new Error(`duplicate target ${JSON.stringify(t.target)} (names are compared case-insensitively)`);
     seen.add(target.toLowerCase());
@@ -105,7 +114,7 @@ export function readLock(claudeDir) {
     if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) throw bad(`files.${rel}: expected a sha256 hex digest`);
     try {
       refuseInternalSuffix(rel);
-      safeResolve(claudeDir, rel);
+      resolveKey(claudeDir, rel);
     } catch (e) {
       throw bad(e.message);
     }
@@ -159,10 +168,10 @@ export function plan({ claudeDir, rendered, lock, defs, adopt = false }) {
   const wanted = new Set(rendered.map((t) => t.target));
 
   for (const t of rendered) {
-    const abs = safeResolve(claudeDir, t.target);
+    const { abs, base } = resolveKey(claudeDir, t.target);
     const disk = diskHash(abs, t.target);
     const locked = lock.files[t.target];
-    const write = (kind) => { actions.push({ kind, target: t.target, abs, content: t.content, mode: t.mode }); files[t.target] = t.hash; };
+    const write = (kind) => { actions.push({ kind, target: t.target, abs, base, content: t.content, mode: t.mode }); files[t.target] = t.hash; };
     if (disk === undefined) {
       write(locked === undefined ? 'create' : 'restore');
       adoption.created.push(t.target);
@@ -175,7 +184,7 @@ export function plan({ claudeDir, rendered, lock, defs, adopt = false }) {
     } else {
       // Edited locally (or an unknown file sits there). The old lock hash stays, so it is reported until resolved.
       if (locked !== undefined) files[t.target] = locked;
-      const newAbs = safeResolve(claudeDir, `${t.target}${NEW_SUFFIX}`);
+      const newAbs = resolveKey(claudeDir, `${t.target}${NEW_SUFFIX}`).abs;
       const review = { kind: 'review', target: t.target, newTarget: `${t.target}${NEW_SUFFIX}`, newAbs, content: t.content };
       if (adopt) {
         // Adopted: the lock records the rendered hash, so `update` reports the file for as long as its .wavework-new exists.
@@ -191,11 +200,11 @@ export function plan({ claudeDir, rendered, lock, defs, adopt = false }) {
 
   for (const [rel, locked] of Object.entries(lock.files)) {
     if (wanted.has(rel)) continue;
-    const abs = safeResolve(claudeDir, rel);
+    const { abs, base } = resolveKey(claudeDir, rel);
     const disk = diskHash(abs, rel);
     if (disk === undefined) continue; // gone already
     if (disk === locked) {
-      actions.push({ kind: 'delete', target: rel, abs });
+      actions.push({ kind: 'delete', target: rel, abs, base });
     } else {
       files[rel] = locked;
       actions.push({ kind: 'review-removed', target: rel });
@@ -239,9 +248,10 @@ function writeAtomic(abs, content, mode) {
   renameSync(tmp, abs);
 }
 
-function pruneEmptyDirs(claudeDir, from) {
+/** Removes the directories left empty below `base` (`.claude/` or one of the Codex folders), never `base` itself. */
+function pruneEmptyDirs(base, from) {
   let dir = dirname(from);
-  while (dir.startsWith(resolve(claudeDir) + sep)) {
+  while (dir.startsWith(resolve(base) + sep)) {
     try {
       rmdirSync(dir);
     } catch {
@@ -259,7 +269,7 @@ export function apply(claudeDir, result, version) {
     else if (a.kind === 'review') writeAtomic(a.newAbs, a.content, 0o644);
     else if (a.kind === 'delete') {
       unlinkSync(a.abs);
-      pruneEmptyDirs(claudeDir, a.abs);
+      pruneEmptyDirs(a.base ?? claudeDir, a.abs);
     } else if (a.kind === 'settings') writeAtomic(a.abs, a.content, 0o644);
   }
   const files = Object.fromEntries(Object.entries(result.files).sort(([a], [b]) => (a < b ? -1 : 1)));

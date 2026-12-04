@@ -20,7 +20,7 @@
 | --- | --- |
 | `lockVersion` | Format of this file, currently `1`. An unknown value is an error. |
 | `version` | wavework version that last ran. |
-| `files` | Path relative to `.claude/` (`/`-separated) to the sha256 of the content wavework last wrote, or of the last version you accepted. |
+| `files` | Path relative to `.claude/` (`/`-separated; with `"target": "codex"` also `../.agents/...` and `../.codex/...` for the files Codex reads) to the sha256 of the content wavework last wrote, or of the last version you accepted. |
 | `hooks` | The entries wavework added to `.claude/settings.json` (the hook definitions come from `templates/settings/hooks.json`; entries under `features.<name>` count only while the config enables that feature, currently `dashboard`). `event` is the key under `hooks`, `entry` one element of its array. |
 
 `wavework.json`, `wavework.lock.json` and `settings.json` are never listed in `files`: wavework does not write the first, writes the other two itself.
@@ -63,4 +63,4 @@ Because the lock holds `N`, a later `update` sees `D` differs from `L` with `N` 
 
 ## Safety
 
-Every path from the templates and from the lock must be a plain relative path below `.claude/`: no `..`, `.` or empty segments, no leading `/`, no drive letters or backslashes, and not one of the three reserved files. Neither `.claude/` nor any existing component on the way may be a symlink (also not one pointing inside `.claude/`), and files are replaced via a temporary file plus rename, never written through a link. The whole plan is checked before anything is written, so a bad path or a tampered lock fails the run (exit 1) with the repository unchanged.
+Every path from the templates and from the lock must be a plain relative path below `.claude/`, or, for the Codex target, below `.agents/` or `.codex/` (written `../.agents/...` and `../.codex/...` in the lock; no other folder outside `.claude/` is accepted): no `..`, `.` or empty segments, no leading `/`, no drive letters or backslashes, and not one of the three reserved files. Neither `.claude/` (or `.agents/`, `.codex/`) nor any existing component on the way may be a symlink (also not one pointing inside `.claude/`), and files are replaced via a temporary file plus rename, never written through a link. The whole plan is checked before anything is written, so a bad path or a tampered lock fails the run (exit 1) with the repository unchanged.

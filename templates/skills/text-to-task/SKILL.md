@@ -5,14 +5,18 @@ description: Turn a free-text feature request, idea or bug description into bead
 
 # text-to-task
 
-Turn the user's text into an epic with implementable child tasks in beads (`bd`). This is planning work: per the Model Policy in CLAUDE.md it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing. Never implement anything here.
+{{#if codex}}
+**Codex:** a skill named here (such as `next-task-test`) is a file: read `{{skillsDir}}/<name>/SKILL.md` and follow it. An `implementer-<model>` sub-agent is the custom agent of that name in `{{agentsDir}}/`; start it by that name.
 
-Input: the text after the command (`$ARGUMENTS`), or the user's latest message if that's empty. Remove the flags `--council` (always run the council, step 3) and `--no-council` (never run it) from the text first.
+{{/if}}
+Turn the user's text into an epic with implementable child tasks in beads (`bd`). This is planning work: per the Model Policy in {{rulesFile}} it belongs on the `{{models.planning}}` model. If the session isn't on `{{models.planning}}`, say so and suggest `/model {{models.planning}}` before continuing. Never implement anything here.
+
+Input: the text after the command ({{args}}), or the user's latest message if that's empty. Remove the flags `--council` (always run the council, step 3) and `--no-council` (never run it) from the text first.
 
 ## 1. Gather context (cheap, targeted)
 
-- Read CLAUDE.md: the working rules, model policy, architecture and security sections. {{#if codeMap}}{{#if codeMap.folder}}Read `{{codeMap.indexPath}}` and grep or read only the module file that covers the affected paths to find affected files; only open code if the map isn't enough.{{else}}Grep `{{codeMap.path}}` to find affected files; only open code if the map isn't enough.{{/if}}{{else}}Find the affected files with grep; only open what you need.{{/if}}
-- Read the project's list of open decisions, if it has one (CLAUDE.md says where).
+- Read {{rulesFile}}: the working rules, model policy, architecture and security sections. {{#if codeMap}}{{#if codeMap.folder}}Read `{{codeMap.indexPath}}` and grep or read only the module file that covers the affected paths to find affected files; only open code if the map isn't enough.{{else}}Grep `{{codeMap.path}}` to find affected files; only open code if the map isn't enough.{{/if}}{{else}}Find the affected files with grep; only open what you need.{{/if}}
+- Read the project's list of open decisions, if it has one ({{rulesFile}} says where).
 - Run `bd list --status open` and check for existing epics/tasks that already cover the request. Extend or reference them instead of creating duplicates.
 
 ## 2. Scope check — decide before creating anything
@@ -23,14 +27,14 @@ The text is **scoped enough** only if you can answer all of these without guessi
 2. **Boundaries:** what is in and out of this request?
 3. **Placement:** which area of the codebase ({{areaNamesPipe}}) and which modules inside it?
 4. **Acceptance:** can you write concrete, testable acceptance criteria for every child task?
-5. **Decisions:** does it depend on an open decision or on something CLAUDE.md doesn't settle? Open decisions are never guessed.
-6. **Conflicts:** does it contradict CLAUDE.md (out-of-scope items, security rules, architecture rules)?
+5. **Decisions:** does it depend on an open decision or on something {{rulesFile}} doesn't settle? Open decisions are never guessed.
+6. **Conflicts:** does it contradict {{rulesFile}} (out-of-scope items, security rules, architecture rules)?
 
 If any answer is missing:
 - **Do not create beads** for the unclear parts.
-- Ask the user with AskUserQuestion: at most 4 specific questions, each with concrete options and your recommendation first. Never ask what CLAUDE.md or the code already answers.
+- Ask the user with {{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}}: at most 4 specific questions, each with concrete options and your recommendation first. Never ask what {{rulesFile}} or the code already answers.
 - If parts of the text are clear and independent of the open questions, say which ones and offer to create those now.
-- If the text conflicts with CLAUDE.md, name the conflict and ask; don't silently adapt it.
+- If the text conflicts with {{rulesFile}}, name the conflict and ask; don't silently adapt it.
 
 Once the answers are in, re-run the check, then continue.
 
@@ -38,13 +42,13 @@ Once the answers are in, re-run the check, then continue.
 
 A council is several independent sub-agents that look at the same request from different angles before you break it down. It catches what a single planner misses (hidden coupling, untestable criteria, missing children) at the cheapest moment: before any bead exists.
 
-**When:** with `--council` always; with `--no-council` never. Otherwise run it only when the request is large: you expect 4 or more children, it touches more than one area ({{areaNamesPipe}}), or it touches the security or architecture rules of CLAUDE.md. For anything smaller skip it and say so in one line ("Council skipped: small request").
+**When:** with `--council` always; with `--no-council` never. Otherwise run it only when the request is large: you expect 4 or more children, it touches more than one area ({{areaNamesPipe}}), or it touches the security or architecture rules of {{rulesFile}}. For anything smaller skip it and say so in one line ("Council skipped: small request").
 
-**Seats.** Start all of them **in one message** (several Agent calls, so they run in parallel), each with `subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`:
+**Seats.** Start all of them {{#if codex}}**at once** (start every seat, then wait for all, so they run in parallel){{else}}**in one message** (several Agent calls, so they run in parallel){{/if}}, each with {{#if codex}}the default agent role and model `{{models.advisors}}`{{else}}`subagent_type: "general-purpose"` and `model: "{{models.advisors}}"`{{/if}}:
 
 | Seat | Question | Returns |
 |---|---|---|
-| Architect | What is the simplest breakdown that follows CLAUDE.md's architecture and build order? | Children: title, files (existing or intended path), {{modelLabelsOr}}, depends on. At most 8. |
+| Architect | What is the simplest breakdown that follows {{rulesFile}}'s architecture and build order? | Children: title, files (existing or intended path), {{modelLabelsOr}}, depends on. At most 8. |
 | Skeptic | What goes wrong? Hidden coupling, data or schema changes, concurrency, security, things the request leaves unsaid, overlap or conflict with open beads. | Risks: where (file or module), what happens, and the mitigation as an acceptance criterion, a child, or an out-of-scope note. At most 6, worst first. |
 | Test critic | How will each observable outcome be proven? | Per outcome: a testable acceptance criterion and the test that proves it (unit, integration or e2e, and where it lives). Flags parts that can't be tested as stated, and criteria a test could pass on the old code. |
 
@@ -55,7 +59,7 @@ You are the <seat> seat of a planning council for this repository. Other seats w
 Request: <the user's text>
 Scope decisions so far: <the answers from step 2, or "none">
 Starting points: <the files and modules you found in step 1, as paths>
-Read CLAUDE.md first. {{#if codeMap}}{{#if codeMap.folder}}Use {{codeMap.indexPath}} and the module file for a path to find files{{else}}Grep {{codeMap.path}} to find files{{/if}}{{else}}Find files with grep{{/if}}; open code only where you need it. `bd list --status open` and `bd show <id>` are allowed.
+Read {{rulesFile}} first. {{#if codeMap}}{{#if codeMap.folder}}Use {{codeMap.indexPath}} and the module file for a path to find files{{else}}Grep {{codeMap.path}} to find files{{/if}}{{else}}Find files with grep{{/if}}; open code only where you need it. `bd list --status open` and `bd show <id>` are allowed.
 Read-only: no Edit/Write, no `bd` writes, no git changes, no test or build runs.
 Answer only your question, in at most 300 words, in the "Returns" format. No preamble.
 ```
@@ -64,8 +68,8 @@ Never paste one seat's answer into another seat's prompt: independent answers ar
 
 **Synthesis (you):**
 - Take the Architect's breakdown as the skeleton. Add the Skeptic's mitigations as criteria, children or out-of-scope notes, and use the Test critic's criteria and tests per child.
-- A seat's point that contradicts CLAUDE.md or a scope decision from step 2 is dropped, not adopted.
-- Real disagreements (two seats want different shapes, or a risk only the user can weigh) and new open questions go to the user with AskUserQuestion: at most 4 questions, concrete options, your recommendation first. Points you can settle from CLAUDE.md or the code you settle yourself.
+- A seat's point that contradicts {{rulesFile}} or a scope decision from step 2 is dropped, not adopted.
+- Real disagreements (two seats want different shapes, or a risk only the user can weigh) and new open questions go to the user with {{#if codex}}numbered options in chat{{else}}AskUserQuestion{{/if}}: at most 4 questions, concrete options, your recommendation first. Points you can settle from {{rulesFile}} or the code you settle yourself.
 - Write the risks you accepted and the decisions from this step into the epic description under "Council:" (one line each).
 
 ## 4. Break it down
@@ -82,7 +86,7 @@ Never paste one seat's answer into another seat's prompt: independent answers ar
 {{#if uiSkill}}
 - For UI children (files under {{uiPaths}}): name `{{uiSkill.name}}` in the description and add an acceptance criterion that the UI follows the {{uiSkill.name}} skill. If the work needs a new library, say so explicitly in the child.
 {{/if}}
-- Respect the build order and the architecture rules in CLAUDE.md (for example a schema migration is its own child, ahead of the code that needs it).
+- Respect the build order and the architecture rules in {{rulesFile}} (for example a schema migration is its own child, ahead of the code that needs it).
 {{#if stack}}
 
 **Real-stack journey test.** When the epic changes something a user can see or do and touches files under {{stack.paths}}, add one last child "Real-stack journey test: <feature>" with the labels `e2e:real` and `model:{{models.implementers.default}}`, depending on every other child (`bd dep add "$TJ" "$T<n>"` for each). Acceptance: the epic's main journey and one error path pass against the real stack (`next-task-e2e`, "Real-stack journey test"). Skip it for backend-only, tooling and docs epics, and say so in the report.
