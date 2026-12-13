@@ -4,19 +4,32 @@
 @@ -8 +8 @@
 +The shared backlog for findings is **beads with the label `finding`** (synced via Dolt, so every session and machine sees them). Not a markdown file: findings are tracked in beads like all other work.
 -The shared backlog for findings is **beads with the label `finding`** (synced via Dolt, so every session and machine sees them). Not a markdown file: CLAUDE.md requires beads for all tracking. `BACKLOG.md` stays the list of Portainer features.
-@@ -27 +27 @@
+@@ -21 +21 @@
++- **Not filed:** priority 4 (nice to have), nits and style preferences. List them in the run report under **Notes, not filed**, one line each (`file:line` and what), so the backlog holds only work someone would run.
++- There is no per-run limit otherwise. The grouping into epics keeps the backlog workable.
+-- There is no per-run limit. The grouping into epics keeps the backlog workable.
+@@ -27 +28 @@
 +| Class | Category epic title | Slug | Typical content |
 -| Class | Category | Slug | Typical content |
-@@ -40 +40 @@
-+1. **Deduplicate:** `bd search "<key words>"` and `bd list --label finding --status open`. If an open bead already covers it, add a note instead: `bd update <id> --notes "Seen again in <source-id>: <one line>"`. For a failing or flaky test, also search **closed** beads for the test's name (`bd list --label finding --status closed`): if one matches, the earlier fix didn't hold, so file a new finding that says "regressed, see <closed id>", with the priority raised by one.
+@@ -40 +41 @@
++1. **Deduplicate:** `bd search "<key words>"`, `bd search "<file path>"` and `bd list --label finding --status open`. If an open bead already covers it, add a note instead: `bd update <id> --append-notes "Seen again in <source-id>: <one line>"` (always `--append-notes`: `--notes` replaces what is there). For a failing or flaky test, also search **closed** beads for the test's name (`bd list --label finding --status closed`): if one matches, the earlier fix didn't hold, so file a new finding that says "regressed, see <closed id>", with the priority raised by one.
 -1. **Deduplicate:** `bd search "<key words>"` and `bd list --label finding --status open`. If an open bead already covers it, add a note instead: `bd update <id> --notes "Seen again in <source-id>: <one line>"`.
-@@ -44 +44 @@
+@@ -44 +45 @@
 +   bd create --type=epic --priority=<2 for Real categories, 3 for Quality> \
 +     --title="<epic title from the table>" --labels fcat:<slug> \
 -   bd create --type=epic --priority=<2 for security/bugs, 3 for tests/quality> \
 -     --title="Findings: <Category name>" --labels fcat:<slug> \
-@@ -61 +61 @@
+@@ -52 +53 @@
++   bd create --title="<short claim>" --type=<bug|chore> --priority=<1-3> \
+-   bd create --title="<short claim>" --type=<bug|chore> --priority=<0-4> \
+@@ -60 +61 @@
++   - `bug` for wrong behaviour, `chore` for quality. Priority: 1 security or data loss, 2 user-visible bug, 3 quality (4 is not filed, see above).
 +   - `model:` by the Model Policy in CLAUDE.md. When unsure, `sonnet`:
 +     - `haiku`: Small, well-specified, low-risk changes: boilerplate, renames, simple DTOs or entities, config tweaks, docs, straightforward tests. Never for auth, permissions, remote host access or the audit log.
 +     - `sonnet`: Everything else: multi-file features, non-trivial logic, debugging, refactors, concurrency and streaming, and anything touching auth, permissions, remote host access or the audit log. When unsure, use sonnet.
+-   - `bug` for wrong behaviour, `chore` for quality. Priority: 1 security or data loss, 2 user-visible bug, 3 quality, 4 nice to have.
 -   - `model:` by the Model Policy in CLAUDE.md: `haiku` for small, well-specified, low-risk fixes; `sonnet` for everything else and anything touching auth, permissions, remote host access or the audit log. When unsure, `sonnet`.
+@@ -63 +66 @@
++4. **Share them at once:** after filing a batch, `timeout 120 bd dolt push` (rejected because another clone pushed first: `bd dolt pull` once and push again; still failing: report it, never force). Another clone filing findings later then sees these and doesn't create its own under the same IDs.
++5. **Don't fix it here** and don't widen the running task. Findings never block the run, except priority 1: report those to the user at once (in the report; mid-run, never ask).
+-4. **Don't fix it here** and don't widen the running task. Findings never block the run, except priority 1: report those to the user at once.

@@ -61,14 +61,17 @@
 +
 +## 4. Break it down
 -## 3. Break it down
-@@ -42 +76 @@
+@@ -41 +75 @@
++**Size:** one `/next-task` run takes at most 15 children (`run.maxChildren`); a bigger epic needs several runs. When a request needs more, split it into several epics of at most that size, each a usable step on its own, chained with `bd dep add <later epic> <earlier epic>` so `/next-task-batch` runs them in order. Never add sub-epics under an epic: `/next-task` runs only an epic's direct children.
++
+@@ -42 +78 @@
 +- Be completable by one implementer agent in one session: one coherent change, typically one module and layer. Split work in different areas into separate children.
 +- Include its own tests in the acceptance criteria. No separate "write tests" tasks.
 +- Name the files or packages to touch, taken from the code map (for new files: the intended path).
 -- Be completable by one implementer agent in one session: one coherent change, typically one module and layer. Split backend and frontend into separate children.
 -- Include its own tests (unit and/or Testcontainers integration) in the acceptance criteria. No separate "write tests" tasks.
 -- Name the files or packages to touch, taken from the Code Map or the architecture tree (for new files: the intended path).
-@@ -46 +80 @@
+@@ -46 +82 @@
 +- Carry a model label per the model policy (`model:haiku` or `model:sonnet`):
 +  - `haiku`: Small, well-specified, low-risk changes: boilerplate, renames, simple DTOs or entities, config tweaks, docs, straightforward tests. Never for auth, permissions, remote host access or the audit log.
 +  - `sonnet`: Everything else: multi-file features, non-trivial logic, debugging, refactors, concurrency and streaming, and anything touching auth, permissions, remote host access or the audit log. When unsure, use sonnet.
@@ -77,17 +80,17 @@
 -- Carry a model label per the Model Policy: `model:haiku` for small, well-specified, low-risk changes; `model:sonnet` for everything else and **always** for auth, permissions, remote host access, audit, subprocess execution, path handling and streaming.
 -- For frontend UI children: name `apple-design` in the description and add an acceptance criterion such as "UI follows the apple-design skill: instant press feedback, reduced-motion handled, consistent typography and spacing". If the work needs a new library (e.g. `motion` for springs), say so explicitly in the child.
 -- Respect the build order in HANDOFF.md and the architecture rules (e.g. a Flyway migration is its own child, ahead of the entity/repository that needs it).
-@@ -54 +90 @@
+@@ -54 +92 @@
 +## 5. Create
 +
 +Run `bd dolt pull` first, so new IDs don't collide with beads another clone already created. If it fails or reports a conflict, stop and report it.
 -## 4. Create
-@@ -71 +109 @@
+@@ -71 +111 @@
 +Titles: imperative and specific ("Add a migration that creates the users table", not "Users DB stuff").
 -Titles: imperative and specific ("Add Flyway migration V2__create_docker_hosts", not "Hosts DB stuff").
-@@ -73 +111 @@
+@@ -73 +113 @@
 +## 6. Report
 -## 5. Report
-@@ -75 +113 @@
+@@ -75 +115 @@
 +Keep it short. Show the tree (`bd list --parent <epic> --pretty`), mention any assumptions you made, which council seats ran (or why the council was skipped) and what changed because of them, list anything you deliberately left out or deferred, and name which children are ready to start. Do not commit. Run `bd dolt push` after creating the beads so other clones see them (on a rejection: `bd dolt pull`, then push again; report if it still fails). `.beads/issues.jsonl` is exported by the next `next-task-finish`.
 -Keep it short. Show the tree (`bd list --parent <epic> --pretty`), mention any assumptions you made, list anything you deliberately left out or deferred, and name which children are ready to start. Do not commit; `.beads/issues.jsonl` is exported automatically.

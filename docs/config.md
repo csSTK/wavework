@@ -42,6 +42,8 @@ Minimal valid config:
 | `fullGate.skipPaths` | array of `folder/` prefixes or `*.<ext>` | no | `["docs/", ".beads/", "*.md"]` |
 | `guards` | array of guards | no | none |
 | `stack` | object: `up`, `e2e`, `down`, `whenPaths` | no | omitted |
+| `run.backupPush` | boolean | no | `true` |
+| `run.maxChildren` | integer 1 to 500 | no | `15` |
 
 All strings must be non-empty.
 
@@ -73,6 +75,7 @@ One entry per area of the codebase with its own test commands. Area names must b
 | `whenPaths` | array of strings, at least one | yes | Path prefixes relative to the repo root (no leading `/`, no `..` or `.` segments such as `./x`); `.` alone means the whole repo; the area counts as changed when a changed file path starts with one |
 | `focused` | string | yes | Command for the changed part only |
 | `full` | string | yes | Command for the whole area |
+| `affected` | string | no | Command that runs only the tests affected by the files in `WAVEWORK_CHANGED` (one per line), e.g. `pnpm vitest related --run $WAVEWORK_CHANGED`; used to re-verify a task and after a rebase, instead of the focused command |
 | `lint` | string | no | Lint command |
 | `build` | string | no | Build command |
 | `e2e` | string | no | Browser or end-to-end command |
@@ -131,11 +134,11 @@ Every review (after each bead, and the branch review before the push) is split i
 | `name` | lowercase letters, digits, `-` | yes | lens name, not `code`; unique |
 | `checklist` | string | yes | what the reviewer checks |
 | `scope` | `"bead"`, `"branch"` or `"both"` | no, `"bead"` | per-bead review, branch review, or both |
-| `whenPaths` | array of path prefixes | no | runs when a changed file starts with one of them |
+| `whenPaths` | array of path prefixes or `<folder>/**/*.<ext>` / `**/*.<ext>` patterns | no | runs when a changed file starts with one of the prefixes or matches one of the patterns (that extension below that folder, any depth) |
 | `when` | string | no | runs when the orchestrator judges the diff matches this text |
 | `model` | an implementer model | no, the default implementer | the reviewer is `implementer-<model>` |
 
-Without `whenPaths` and `when` a lens always runs; with both, either one is enough. Defaults: `security` (per bead, `when` the diff touches auth, sessions, permissions, secrets, crypto, LLM prompts or input reaching a shell, path, query or outbound request), and with a `uiSkill` also `ui` (per bead, `whenPaths` = `uiSkill.appliesTo`, checks the UI skill, states, themes and accessibility) and `ux` (branch review, same paths, checks the flows end to end). Give `security` your own trigger by listing the lenses yourself, e.g. the areas of your model rules' "never for haiku" list. Every must-fix item is typed `impl` (back to the implementer) or `spec` (the bead itself is wrong; the child stops and goes back to planning).
+Without `whenPaths` and `when` a lens always runs; with both, either one is enough. A pattern keeps a lens off code it has nothing to say about: with server and UI code under one `src/`, a UI lens with `"whenPaths": ["src/**/*.tsx", "src/**/*.css"]` skips server-only changes. Defaults: `security` (per bead, `when` the diff touches auth, sessions, permissions, secrets, crypto, LLM prompts or input reaching a shell, path, query or outbound request), and with a `uiSkill` also `ui` (per bead, `whenPaths` = `uiSkill.appliesTo`, checks the UI skill, states, themes and accessibility) and `ux` (branch review, same paths, checks the flows end to end). Give `security` your own trigger by listing the lenses yourself, e.g. the areas of your model rules' "never for haiku" list. Every must-fix item is typed `impl` (back to the implementer) or `spec` (the bead itself is wrong; the child stops and goes back to planning).
 
 ### `fullGate.skipPaths`
 
@@ -175,6 +178,13 @@ With a `stack`, `/text-to-task` adds one last child per epic with user-visible c
 ```json
 "stack": { "up": "scripts/stack.sh up", "e2e": "pnpm --dir frontend e2e:real", "down": "scripts/stack.sh down", "whenPaths": ["backend/", "frontend/src/"] }
 ```
+
+### `run`
+
+Limits of one `/next-task*` run.
+
+- `backupPush` (default `true`): after each wave that committed something, push the run's branch (`epic/...`, `task/...`) to origin as a backup, so a crashed session, a removed worktree or a lost machine loses nothing. Updated with `--force-with-lease` on that branch only after the finish rebases it, and deleted from origin once the run has pushed to the base branch. Repositories whose CI runs on every pushed branch see one more CI run per wave; set `false` to keep runs local until the push.
+- `maxChildren` (default `15`): the most children one run plans. A larger epic is done in several runs of the same command, each landing what it finished; `/text-to-task` splits requests larger than this into several chained epics.
 
 ## API
 

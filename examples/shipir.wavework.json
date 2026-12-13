@@ -101,5 +101,9 @@
       ".beads/",
       "*.md"
     ]
+  },
+  "run": {
+    "backupPush": true,
+    "maxChildren": 15
   }
 }

@@ -1,6 +1,6 @@
 # Porting notes: Shipir skills to wavework templates
 
-The 16 skills in `templates/skills/<name>/SKILL.md` were ported from Shipir's `.claude/skills/` (the 14 `next-task*` skills, `text-to-task`, `watch-ci`; Shipir `dev`, 2026-11-13). The agents in `templates/agents/` and the scripts in `templates/scripts/` come from `.claude/agents/` and `.claude/scripts/`. `pr-review`, `bug-to-task`, `retro` and `findings-triage` are not ports: they were written for wavework and have no golden diff. The same holds for `templates/scripts/run-lock.mjs` (0.8.0), tested in `test/run-lock.test.mjs`. Syntax: `{{var}}`, `{{#if key}}...{{else}}...{{/if}}` (see `src/render.mjs`); the variables come from `src/context.mjs`.
+The 16 skills in `templates/skills/<name>/SKILL.md` were ported from Shipir's `.claude/skills/` (the 14 `next-task*` skills, `text-to-task`, `watch-ci`; Shipir `dev`, 2026-11-13). The agents in `templates/agents/` and the scripts in `templates/scripts/` come from `.claude/agents/` and `.claude/scripts/`. `pr-review`, `bug-to-task`, `retro` and `findings-triage` are not ports: they were written for wavework and have no golden diff. The same holds for `templates/scripts/run-lock.mjs` (0.8.0), tested in `test/run-lock.test.mjs`, and `templates/scripts/run-state.mjs` (0.11.0), tested in `test/run-state.test.mjs`. Syntax: `{{var}}`, `{{#if key}}...{{else}}...{{/if}}` (see `src/render.mjs`); the variables come from `src/context.mjs`.
 
 ## How parity is checked
 
@@ -35,10 +35,26 @@ The goldens are rendered with `test/fixtures/shipir-file-layout.wavework.json` (
 
 The templates name the target-specific parts through variables whose Claude values are the old literal text: `{{rulesFile}}` (`CLAUDE.md`), `{{skillsDir}}` (`.claude/skills`), `{{agentsDir}}` (`.claude/agents`), `{{cmd}}` (`/`) and `{{args}}` (`` `$ARGUMENTS` ``). Claude Code tools (AskUserQuestion, `subagent_type`, `run_in_background`, Monitor, SendMessage, the scratchpad) sit in `{{#if codex}}...{{else}}<unchanged Claude text>{{/if}}` blocks, and each skill has a `{{#if codex}}` note under its title. The golden diffs therefore don't change, and `test/claude-output.test.mjs` checks the complete Claude output byte for byte. `templates/agents/implementer.toml` repeats the body of `implementer.md`; `test/codex.test.mjs` checks that the two render the same instructions. See `docs/codex.md`.
 
+## Run state, partial landing and unattended runs (0.11.0)
+
+From the analysis of every recorded run in Rumbo, Shipir, Tally and Taskpod (December 2026): finished work was lost when a run stopped before its single push at the end, one blocked child held back every other child of an epic, restarted sessions waited for "continue", mid-run questions stalled runs for up to hours, parallel implementers' tests leaked into each other's red-green checks, and the backlog filled with nits. The changes:
+
+- **Run state on disk** (`templates/scripts/run-state.mjs`, installed verbatim as `.claude/scripts/run-state.mjs` for every target): the plan, each child's status and verification facts, the backup and the push, and a result file at the end (`<git common dir>/wavework-runs/<unit>.json` and `<unit>.result.json`). `verify` is a deterministic check before the push. A SessionStart hook (`hooks.json` feature `runState`, Claude Code only) tells a restarted session to continue its run.
+- **Partial landing:** blocked children no longer stop the finish. Their uncommitted work is saved under `refs/wavework/wip/<child>` (`save-wip --clean`) and restored on the rerun (`restore-wip`); the committed children land and only their beads close, so the 0.8.0 rule (a bead closes only once its code is on the base branch) still holds.
+- **Backup push** of the run branch after each wave (`run.backupPush`, default on), with `--force-with-lease` on that branch only, deleted after the push. **Run size** `run.maxChildren` (default 15).
+- **Questions park a child** instead of stopping the run; **unattended** mode (`--unattended` or `WAVEWORK_UNATTENDED=1`) never asks and never ends its turn early. CI is watched by default (`--no-watch-ci`).
+- **Beads:** the plan closes children whose commit already reached the base branch, findings use `--append-notes` and are pushed at once, `bd close --reason`, recovery steps for a diverged database in `next-task-branch`.
+- **Checks:** `red-green-check.sh --files` (a child's file set), pytest and Playwright areas found at run time, untouched tests only counted; branch review before the full gate, so the gate runs once; an optional `affected` command per area.
+- **Review and findings:** a round in which every lens passes ends the review; priority 4 and nits are listed in the report, not filed; lens `whenPaths` accept `<folder>/**/*.<ext>`; `/pr-review` never says "Ready to merge" when part of the suite did not run.
+- **Implementers:** tool rules (Read before Edit, `Bash`, no Monitor or `sleep` polling), red proven by running, no report while their own commands run; every sub-agent prompt starts with `Role: <role>`, which the dashboard records.
+
+The golden diffs below change accordingly; each skill's bullets marked (0.11.0) list its part.
+
 ## Intended differences per skill
 
 ## next-task
 
+- (0.11.0) New paragraphs **Run state**, **Questions don't stop the run** and **Unattended**; `RS` calls in steps 1, 4, 5 and 6; the backup push after each wave; `red-green-check.sh --files`; step 7 lands the committed children when others are blocked (partial landing); step 8 watches CI without asking (`--no-watch-ci`); the report lists open questions and notes not filed and ends with the Safe to exit block. The authorization covers the backup push.
 - (0.8.0) "Run lock" paragraph: `next-task-branch` takes a lock per unit, every end of the run (push or stop) releases it with its token. Step 1 jumps to `next-task-finish` steps 6–7 when the branch reports "pushed, not closed". Step 7's summary closes the beads after the push.
 - (0.5.0) "Keep your context small" paragraph before the steps: checks through `next-task-test`'s log-file rule, only verdicts of sub-agent reports kept, the full gate in a sub-agent. From the Rumbo runs: the orchestrator was about half the cost and one run ran out of context.
 - (0.5.0) The review bullet runs the review lenses in parallel and routes `spec` must-fix items to a stop instead of the implementer.
@@ -49,10 +65,16 @@ The templates name the target-specific parts through variables whose Claude valu
 
 ## next-task-batch
 
+- (0.11.0) `--no-watch-ci` and `--unattended`; CI is watched once at the end without asking. Epics can land partly; an epic whose children all landed already is only closed. The report adds open questions and the Safe to exit block.
 - The `Record:` line calls the installed recorder, `node .claude/wavework/dashboard/record.mjs` instead of `node tools/pipeline-dashboard/record.mjs`.
+
+## next-task-beads
+
+- (0.11.0) Follows the new `next-task` rules (run state, questions, unattended, partial landing, CI by default): `RS start --kind beads`, `red-green-check.sh --files`, the docs commit names only the committed beads, the report ends with the Safe to exit block. The authorization covers the backup push of the run branch.
 
 ## next-task-branch
 
+- (0.11.0) A held lock or a failed `bd dolt pull` ends the run with a result (`needs_decision`, `stopped`); the pull has a timeout and the step lists the recovery for a diverged beads database (from the Rumbo recoveries of 2026-12-03 to 12-06) for the user to run. "Pushed, not closed" jumps to `next-task-finish` step 8. Unattended runs never ask whether to resume.
 - (0.8.0) New step 2 locks the unit with `.claude/scripts/run-lock.mjs` (exit 3: another run holds it, stop; `--force` only after the user confirms), so the later steps are renumbered 3–6; a resume still locks. Without it two sessions on one epic both "resumed" into the same worktree. The resume also detects a run that pushed but stopped before closing its beads ("pushed, not closed"). The report names the lock token.
 - Step 3 (was 2) also runs `bd dolt pull` in the main checkout before the branch is created and stops on a failed or conflicting pull. Each clone has its own beads database and they only meet through `bd dolt push`/`pull`; without the pull a second clone plans and creates IDs against a stale database (seen in Rumbo: 123 issues lost, 36 colliding IDs).
 
@@ -78,6 +100,7 @@ The templates name the target-specific parts through variables whose Claude valu
 
 ## next-task-findings
 
+- (0.11.0) Dedupe also by file path; notes with `--append-notes` (`--notes` replaced the earlier notes); priority 4 and nits are not filed but listed in the report; a batch of findings is pushed with `bd dolt push` at once, so another clone doesn't reuse its IDs.
 - (0.5.0) Step 1 also searches closed beads for a failing or flaky test and files a "regressed, see <id>" finding with raised priority (Shipir: ContainerLogServiceIntegrationTest "fixed" three times, five test classes filed twice).
 - No reference to `BACKLOG.md`, and "CLAUDE.md requires beads for all tracking" became "findings are tracked in beads like all other work".
 - Description names "the standing findings epics" (titles configurable).
@@ -87,6 +110,7 @@ The templates name the target-specific parts through variables whose Claude valu
 
 ## next-task-finish
 
+- (0.11.0) Reordered: rebase, branch review (before the gate), full gate once, findings, docs, `run-state.mjs verify`, push, close the landed beads (`bd close --reason`), clean up, `RS end`. A partial landing reviews and closes only the committed children and keeps the epic open. The backup branch is updated after a rebase and deleted after the push.
 - (0.8.0) Beads close **after** the push (new step 6, was step 4 before the docs), so a stopped or abandoned run never leaves beads closed whose code didn't land; docs are step 4, the push step 5. The `.beads/issues.jsonl` snapshot in the docs commit therefore shows the run's beads still in progress until the next run's export. Every stop releases the run lock; cleanup (step 7) releases it last.
 - (0.5.0) Step 2: the full gate runs in a sub-agent with a short fixed report, plus a flaky rule (rerun only the failing tests once; a flake in code the branch didn't touch is filed and the run continues, anything else stops). Shipir: 12 of 13 checked dev CI failures were flakes; Rumbo: the orchestrator pushed past a red gate it called a flake. The branch review uses the lenses and stops on `spec` items.
 - (0.5.0) Step 6 (5 since 0.8.0): after a re-rebase the gate reruns only for areas both the new base commits and the branch change (Rumbo: docs-only runs ran the 20-minute gate twice).
@@ -97,23 +121,27 @@ The templates name the target-specific parts through variables whose Claude valu
 
 ## next-task-implement
 
+- (0.11.0) Step 0 adds: red is proven by running, never by stash/reset/checkout; tool rules (Read before Edit, `Bash`, no Monitor or `sleep`); step 6 reports only once the implementer's own commands have finished; a stop on unclear criteria reports a `Question:` line.
 - (0.5.0) Step 0: the worktree is shared within a wave, so no `git stash`/`reset`/`checkout -- <file>`/`clean` and no `pkill`/`pgrep` by pattern (Rumbo: an implementer looped 30 minutes on `pgrep -f "playwright test"` matching other agents' runs; denied `git stash` attempts).
 - (0.5.0) Step 6: the report is a fixed one-line-per-field block, so it costs the orchestrator's context little.
 - Step 5 says "the checks of your area ... where configured" instead of "Backend and frontend ... if present".
 
 ## next-task-plan
 
+- (0.11.0) Part 1 closes children whose commit is already on the base branch. Part 2 plans at most `run.maxChildren` children, records each with `RS child` and its file set (tests included), restores saved work of a blocked child before its hand-off, and the hand-off prompt starts with `Role: implement`.
 - "no unresolved open decision from HANDOFF.md" became "no unresolved open decision".
 - Shared-file overlap list is generic (build and dependency manifests, shared configuration) instead of `pom.xml`, `package.json`, `application.yml`.
 
 ## next-task-review
 
+- (0.11.0) Reviewer prompts start with `Role: review-<lens>`; lens paths may be `<folder>/**/*.<ext>`; nits are neither must-fix nor findings; a round in which every lens passes ends the review; the branch review of a partial landing judges only the committed children; the red-green output's UNCHANGED tests are a count.
 - (0.5.0) Review lenses: the code lens (Shipir's checklist) plus configured lenses (`review.lenses`, defaults security, ui, ux) run as parallel reviewers and are merged into one list; must-fix items are typed `impl` (back to the implementer) or `spec` (child stops, the bead needs fixing); output capped at ~150 words; one `review` Record per round with `--lenses`.
 - The UI remark reads "the `<uiSkill.name>` skill for UI under <paths>" instead of "`apple-design` + tokens for frontend UI".
 - Generic wording for e2e examples without the Mockito `verify(...)` reference (see diff).
 
 ## next-task-test
 
+- (0.11.0) `affected <files>` runs an area's optional **Affected** command with `WAVEWORK_CHANGED`; a run that skipped tests for a missing database or service is reported as not run.
 - (0.5.0) `full` runs only the changed areas (a path outside every area runs all of them; `fullGate.skipPaths` never triggers an area, so docs-only changes skip the gate).
 - (0.5.0) "Running a command" section: output to a log file in the git dir with only the tail read, full/e2e/red-green under `flock` on the git common dir, foreground waits with an explicit timeout, no `sleep`/polling, stop only your own PID (Rumbo: 38 blocked `sleep` calls, 15 failed Monitor calls; Shipir: Testcontainers failures under parallel load).
 - The `Record:` line calls `node .claude/wavework/dashboard/record.mjs` (was `tools/pipeline-dashboard/`).
@@ -127,6 +155,7 @@ The templates name the target-specific parts through variables whose Claude valu
 
 ## next-task-write-tests
 
+- (0.11.0) Red evidence is never produced by stashing or reverting code; a test the run skips is no red evidence.
 - Java/JUnit/Testcontainers/Mockito and Vitest/Testing Library/`apiFetch`/React Query specifics replaced by framework-neutral rules (same structure: backend and library code, UI code, naming, done-when, red before green).
 - Path `backend/src/test/java/dev/bethge/shipir/<feature>/` dropped.
 - New sentence: the project's test conventions (frameworks, fixtures, mocking boundaries) are in CLAUDE.md; follow it.
@@ -137,6 +166,7 @@ The templates name the target-specific parts through variables whose Claude valu
 
 ## implementer-sonnet
 
+- (0.11.0) "Report back as the skill describes, and only once nothing you started is still running."
 - Name, `model:` and the `description` come from the config: `Implements a planned beads task. Use it when this rule applies: <models.implementers.rules[model]> Pass the bead ID.` instead of Shipir's hand-written description ("multi-file, non-trivial, or security-sensitive (auth, permissions, remote Docker host access, audit log, log streaming)"). The text after the colon is the rule text, so Shipir's wording moves into its config.
 - "in the Shipir codebase" became "in this codebase".
 - The `CODE_MAP.md` mentions (grep to find files, update your lines) appear only with `codeMap`.
@@ -147,6 +177,7 @@ The templates name the target-specific parts through variables whose Claude valu
 
 ## text-to-task
 
+- (0.11.0) **Size:** an epic needs several runs above `run.maxChildren` children; larger requests become several chained epics, never sub-epics.
 - Planning model comes from `models.planning` (was "Opus" and `/model opus`).
 - Context reading: "Working Rules, Model Policy, Architecture, Security, Database & Flyway" became "the working rules, model policy, architecture and security sections"; the `CODE_MAP.md` grep only with `codeMap`; "Read the open decisions in HANDOFF.md" became "Read the project's list of open decisions, if it has one (CLAUDE.md says where)".
 - Scope check: roles (ADMIN/OPERATOR/VIEWER), Shipir modules (`docker/`, `host/`, `compose/`) and "JWT vs. session, data model choices" are generic; placement lists the check areas.

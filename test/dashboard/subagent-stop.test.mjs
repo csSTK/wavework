@@ -195,3 +195,22 @@ test('a worktree path that is only the prefix of another directory name does not
   runHook({ cwd: root, agent_id: 'a', agent_transcript_path: t }, { store, cwd: root });
   assert.equal(events(store).length, 0);
 });
+
+test('role is read from a `Role:` line of the first prompt; none without one', () => {
+  const { root, store, worktree } = setup();
+  const write = (name, content) => {
+    const t = path.join(root, name);
+    const lines = [
+      { type: 'user', timestamp: '2026-11-13T10:00:00.000Z', cwd: worktree, message: { role: 'user', content } },
+      { type: 'user', timestamp: '2026-11-13T10:00:01.000Z', cwd: worktree, message: { role: 'user', content: 'Role: fix' } },
+    ];
+    writeFileSync(t, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    return t;
+  };
+  runHook({ cwd: worktree, agent_id: 'a', agent_transcript_path: write('r.jsonl', `Role: review-security\nReview bead x-1 in worktree ${worktree}.`) }, { store, cwd: worktree });
+  runHook({ cwd: worktree, agent_id: 'b', agent_transcript_path: write('n.jsonl', `Implement bead x-2. The role: implementer is not a Role line.`) }, { store, cwd: worktree });
+  const [reviewer, implementer] = events(store);
+  assert.equal(reviewer.role, 'review-security');
+  assert.equal(reviewer.bead, 'x-1');
+  assert.equal('role' in implementer, false, 'only a line of its own counts, and only in the first prompt');
+});

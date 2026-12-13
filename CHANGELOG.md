@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
+Changes from an analysis of every recorded run in four repositories. The biggest costs were finished work lost when a run stopped before its single push, one blocked task holding back a whole epic, restarted sessions waiting for "continue", and mid-run questions stalling runs for hours.
+
+### Added
+
+- **Run state on disk.** `.claude/scripts/run-state.mjs` (always installed) keeps each run's plan, per-task status and verification facts in `<git common dir>/wavework-runs/<unit>.json`. `verify` is a deterministic check before the push: clean worktree, and every committed task has its commit, passing focused tests, a red-green result and a review PASS. `end` writes `<unit>.result.json` (`ok`, `needs_decision`, `needs_env`, `already_done` or `stopped`, with landed, blocked and skipped beads and open questions) for whoever started the run.
+- **Resume after a restart.** A SessionStart hook (Claude Code) lists unfinished runs; after a restart or compaction it tells the session to continue from the recorded state.
+- **Partial landing.** When some tasks are blocked and others committed, the committed ones land and their beads close; the blocked tasks' uncommitted work is saved under `refs/wavework/wip/<bead>` and restored on the next run. Beads still close only once their code is on the base branch.
+- **Backup push** of the run branch after each wave (`run.backupPush`, default `true`), deleted after the push. **`run.maxChildren`** (default 15) caps the tasks of one run; `/text-to-task` splits larger requests into chained epics.
+- **Unattended mode:** `--unattended` or `WAVEWORK_UNATTENDED=1` never asks (takes the documented default or ends `needs_decision`) and never ends its turn while the run is in progress. See `docs/unattended.md`.
+- **`red-green-check.sh --files <paths>`** limits the check to one task's file set, so other tasks' half-written tests in the shared worktree stay out. pytest areas (found by their command or a Python project file) and Playwright specs (an area with `playwright.config.*`) are now checked; e2e specs that cannot run on the old code are a SKIP, not an error.
+- `checks[].affected`: an optional command that runs only the tests affected by `WAVEWORK_CHANGED`, used to re-verify a task and after a rebase.
+- Review lens `whenPaths` accept `<folder>/**/*.<ext>` and `**/*.<ext>`, so a UI lens can skip server-only changes in a shared `src/`.
+- Every sub-agent prompt starts with `Role: <role>`; the dashboard's `agent` events record it, so cost can be split by step.
+
+### Changed
+
+- **Questions park a task** instead of stopping the run; every open question is listed in the report. CI is watched after the push by default (`--no-watch-ci` skips it; `--watch-ci` is still accepted).
+- `next-task-finish` runs the branch review before the full gate, so the gate runs once on the final code, and runs `run-state.mjs verify` before the push. Its fix commit is now `Fix branch review findings of <unit-id>` (no bead ID in parentheses). A stop keeps the run state for the rerun; a pushed run is ended after the CI step.
+- The plan closes tasks whose commit already reached the base branch instead of implementing them again.
+- Findings: notes are appended (`--append-notes`; `--notes` replaced the earlier ones), new findings are pushed with `bd dolt push` at once, priority 4 and nits are listed in the report instead of filed, and duplicates are also searched by file path. `bd close` uses `--reason`.
+- A review round in which every lens passes ends the review: no extra rounds for nits or touch-ups.
+- `red-green-check.sh` prints untouched tests as one `UNCHANGED` count instead of a row each, and a blank line added next to a new test no longer marks its neighbour as changed.
+- Implementers: read before Edit, the `Bash` tool, no Monitor or `sleep` polling, red proven by running (never by stash or reset), and no report while their own commands still run. A test the run skips for a missing database is no red evidence and no pass.
+- `/pr-review` never says "Ready to merge" when part of the whole suite did not run ("Not fully tested: ...").
+- Reports of `/next-task*` and `/pr-review` end with a **Safe to exit** block (pushed, still running, kept).
+- `next-task-branch` gives `bd dolt pull` a timeout and lists the recovery steps for a diverged beads database.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added
@@ -160,7 +189,8 @@ Without `guards` and `stack` the rendered skills are unchanged.
 - Pipeline dashboard: `init`/`update` install the recorder, hooks, server and UI into `.claude/wavework/dashboard/` (committed, works in worktrees without `node_modules`) and register its `SessionStart`/`SubagentStop` hooks while `dashboard.enabled`; `dashboard.port` and `dashboard.tokensFile` in the config; `wavework dashboard` starts the server; the skills' `Record:` lines follow the config; neutral default theme; disabling removes its hooks and unedited runtime files on `update` (`docs/dashboard.md`).
 - README: install, daily use, configuration, upgrading, and dashboard. `scripts/smoke.sh` runs the README commands against the packed package in CI (`smoke` job), and `test/readme.test.mjs` fails when a README command has no smoke step or test.
 
-[Unreleased]: https://github.com/csSTK/wavework/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/csSTK/wavework/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/csSTK/wavework/releases/tag/v0.11.0
 [0.10.0]: https://github.com/csSTK/wavework/releases/tag/v0.10.0
 [0.9.0]: https://github.com/csSTK/wavework/releases/tag/v0.9.0
 [0.8.0]: https://github.com/csSTK/wavework/releases/tag/v0.8.0
