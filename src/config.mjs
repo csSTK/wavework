@@ -35,6 +35,7 @@ export const DEFAULTS = Object.freeze({
   attribution: Object.freeze({ allowAiTrailer: false }),
   dashboard: Object.freeze({ enabled: true, port: 4690 }),
   fullGate: Object.freeze({ skipPaths: Object.freeze(['docs/', '.beads/', '*.md']) }),
+  run: Object.freeze({ backupPush: true, maxChildren: 15 }),
 });
 
 /** Built-in review lens: always runs, per bead and for the branch. Its checklist lives in next-task-review. */
@@ -153,7 +154,7 @@ function worktree(v, path, errs) {
 }
 
 function area(v, path, errs) {
-  const keys = ['name', 'dir', 'whenPaths', 'focused', 'full', 'lint', 'build', 'e2e'];
+  const keys = ['name', 'dir', 'whenPaths', 'focused', 'full', 'affected', 'lint', 'build', 'e2e'];
   if (!obj(v, path, errs, keys)) return undefined;
   const out = {
     name: field(v, 'name', path, errs, str, { required: true }),
@@ -162,7 +163,7 @@ function area(v, path, errs) {
     focused: field(v, 'focused', path, errs, str, { required: true }),
     full: field(v, 'full', path, errs, str, { required: true }),
   };
-  for (const optional of ['lint', 'build', 'e2e']) {
+  for (const optional of ['affected', 'lint', 'build', 'e2e']) {
     if (optional in v) out[optional] = str(v[optional], join_(path, optional), errs);
   }
   return out;
@@ -356,6 +357,33 @@ function fullGate(v, path, errs) {
   };
 }
 
+// A lens `whenPaths` entry: a path prefix like everywhere else, or "<folder>/**/*.<ext>" / "**/*.<ext>" for the files
+// with that extension below the folder (any depth), so a UI lens can skip the server code of a shared `src/`.
+export const LENS_GLOB = /^((?:[^*]+\/)?)\*\*\/\*\.([A-Za-z0-9]+)$/;
+function lensPath(v, path, errs) {
+  if (str(v, path, errs) === undefined) return undefined;
+  const glob = LENS_GLOB.exec(v);
+  if (!glob) {
+    if (v.includes('*')) errs.push(`${path}: expected a path prefix, "<folder>/**/*.<ext>" or "**/*.<ext>", got ${JSON.stringify(v)}`);
+    return relativePrefix(v, path, errs);
+  }
+  if (glob[1]) relativePrefix(glob[1], path, errs);
+  return v;
+}
+
+/** Limits of one run: the backup push of the run branch after each wave, and how many children one run takes on. */
+function runLimits(v, path, errs) {
+  if (!obj(v, path, errs, ['backupPush', 'maxChildren'])) return undefined;
+  return {
+    backupPush: field(v, 'backupPush', path, errs, bool, { fallback: DEFAULTS.run.backupPush }),
+    maxChildren: field(v, 'maxChildren', path, errs, (x, p, e) => {
+      if (Number.isInteger(x) && x >= 1 && x <= 500) return x;
+      e.push(`${p}: expected an integer from 1 to 500, got ${JSON.stringify(x)}`);
+      return undefined;
+    }, { fallback: DEFAULTS.run.maxChildren }),
+  };
+}
+
 function lens(v, path, errs) {
   if (!obj(v, path, errs, ['name', 'scope', 'whenPaths', 'when', 'model', 'checklist'])) return undefined;
   const out = {
@@ -371,7 +399,7 @@ function lens(v, path, errs) {
     }, { fallback: 'bead' }),
     checklist: field(v, 'checklist', path, errs, str, { required: true }),
   };
-  if ('whenPaths' in v) out.whenPaths = strArray(v.whenPaths, join_(path, 'whenPaths'), errs, { minItems: 1, item: relativePrefix });
+  if ('whenPaths' in v) out.whenPaths = strArray(v.whenPaths, join_(path, 'whenPaths'), errs, { minItems: 1, item: lensPath });
   if ('when' in v) out.when = str(v.when, join_(path, 'when'), errs);
   if ('model' in v) out.model = str(v.model, join_(path, 'model'), errs);
   if (out.name === CODE_LENS) errs.push(`${join_(path, 'name')}: "${CODE_LENS}" is the built-in lens and cannot be configured`);
@@ -462,7 +490,7 @@ export function defaultLenses(config) {
   return lenses;
 }
 
-const TOP_LEVEL = ['target', 'baseBranch', 'worktree', 'checks', 'models', 'tracker', 'codeMap', 'uiSkill', 'findings', 'attribution', 'dashboard', 'review', 'fullGate', 'guards', 'stack'];
+const TOP_LEVEL = ['target', 'baseBranch', 'worktree', 'checks', 'models', 'tracker', 'codeMap', 'uiSkill', 'findings', 'attribution', 'dashboard', 'review', 'fullGate', 'guards', 'stack', 'run'];
 
 /**
  * Validates a parsed wavework config and fills defaults. Pure: does not touch the file system.
@@ -497,6 +525,7 @@ function validate(raw, file) {
     attribution: field(raw, 'attribution', '', errs, attribution, { fallback: DEFAULTS.attribution }),
     dashboard: field(raw, 'dashboard', '', errs, dashboard, { fallback: codex ? { ...DEFAULTS.dashboard, enabled: false } : DEFAULTS.dashboard }),
     fullGate: field(raw, 'fullGate', '', errs, fullGate, { fallback: DEFAULTS.fullGate }),
+    run: field(raw, 'run', '', errs, runLimits, { fallback: DEFAULTS.run }),
   };
   for (const [key, check] of [['codeMap', codeMap], ['uiSkill', uiSkill], ['guards', guards], ['stack', stack]]) {
     if (key in raw) config[key] = check(raw[key], key, errs);

@@ -63,6 +63,7 @@ test('codex targets: skills in .agents/skills, TOML agents in .codex/agents, scr
     '.claude/scripts/red-green-check.sh',
     '.claude/scripts/red-green-check.test.sh',
     '.claude/scripts/run-lock.mjs',
+    '.claude/scripts/run-state.mjs',
   ].sort();
   assert.deepEqual(targets, expected);
 });

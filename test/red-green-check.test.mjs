@@ -53,13 +53,14 @@ test('rendered scripts are executable and syntactically valid bash', opts, () =>
   }
 });
 
-test('rendered script carries the area table of the config and needs no python', opts, () => {
+test('rendered script carries the area table of the config and parses results without python', opts, () => {
   const dir = renderScripts(shipir);
   try {
     const script = readFileSync(join(dir, 'red-green-check.sh'), 'utf8');
     assert.match(script, /'backend\|maven\|backend'/);
     assert.match(script, /'frontend\|vitest\|frontend'/);
-    assert.doesNotMatch(script, /python/);
+    // Python runs only the tests of a pytest area; the script itself parses with node.
+    assert.doesNotMatch(script, /python3? +(-c|-)\s|<<'PY'/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

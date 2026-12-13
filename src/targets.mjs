@@ -12,7 +12,7 @@
  *               that may contain braces): the dashboard runtime and the `.mjs` scripts.
  *
  *   One entry per file to write, for ALL templates (skills, agents, scripts). `scripts/run-lock.mjs` (verbatim, 0o644,
- *   RUN_LOCK) always. `scripts/code-map-check.mjs` (verbatim, 0o644) only with a folder code map (`codeMap.path` not ending in .md); otherwise none, so `update` removes it. The agent template
+ *   RUN_LOCK) and `scripts/run-state.mjs` (verbatim, 0o644, RUN_STATE) always. `scripts/code-map-check.mjs` (verbatim, 0o644) only with a folder code map (`codeMap.path` not ending in .md); otherwise none, so `update` removes it. The agent template
  *   `agents/implementer.md` appears once per implementer model (the keys of `models.implementers.rules`
  *   plus `models.implementers.default`), each with `vars.agent = { model, name, description, rule, isDefault, defaultName }` (`description` is a quoted YAML scalar).
  *   With `dashboard.enabled` there is one more entry per file of `templates/dashboard/` (DASHBOARD_FILES, verbatim,
@@ -39,6 +39,8 @@ export const SKILLS = [
 
 /** The run lock script (always installed, verbatim); next-task-branch and next-task-finish call it by this path. */
 export const RUN_LOCK = '.claude/scripts/run-lock.mjs';
+/** The run state script (always installed, verbatim): the run's plan and progress on disk, and the pre-push verify. */
+export const RUN_STATE = '.claude/scripts/run-state.mjs';
 
 /** Where the dashboard runtime lives in a repository. Skills and hooks call it by this path (tests keep them in sync). */
 export const DASHBOARD_DIR = '.claude/wavework/dashboard';
@@ -87,6 +89,7 @@ export function templateTargets(config) {
     entries.push({ template: `scripts/${name}`, target: `.claude/scripts/${name}`, vars: {}, mode: 0o755 });
   }
   entries.push({ template: 'scripts/run-lock.mjs', target: RUN_LOCK, vars: {}, mode: 0o644, verbatim: true });
+  entries.push({ template: 'scripts/run-state.mjs', target: RUN_STATE, vars: {}, mode: 0o644, verbatim: true });
   if (config.codeMap && codeMapLayout(config.codeMap.path) === 'folder') {
     entries.push({ template: 'scripts/code-map-check.mjs', target: CODE_MAP_CHECKER, vars: {}, mode: 0o644, verbatim: true });
   }

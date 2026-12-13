@@ -1,6 +1,21 @@
 {
   "hooks": {},
   "features": {
+    "runState": {
+      "hooks": {
+        "SessionStart": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"$CLAUDE_PROJECT_DIR/.claude/scripts/run-state.mjs\" hook",
+                "timeout": 5
+              }
+            ]
+          }
+        ]
+      }
+    },
     "dashboard": {
       "hooks": {
         "SessionStart": [

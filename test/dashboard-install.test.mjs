@@ -13,6 +13,8 @@ const DASH = '.claude/wavework/dashboard';
 const SESSION_CMD = 'node "$CLAUDE_PROJECT_DIR/.claude/wavework/dashboard/hooks/session-start.mjs"';
 const STOP_CMD = 'node "$CLAUDE_PROJECT_DIR/.claude/wavework/dashboard/hooks/subagent-stop.mjs"';
 const STEP_CMD = 'node "$CLAUDE_PROJECT_DIR/.claude/wavework/dashboard/hooks/agent-step.mjs"';
+// Not a dashboard hook: the run-state SessionStart hook is installed for every Claude Code config.
+const RESUME_CMD = 'node "$CLAUDE_PROJECT_DIR/.claude/scripts/run-state.mjs" hook';
 
 /** A git repo in a directory with the given name (so the repo name is not "wavework-xxxx"). */
 function namedRepo(name, config) {
@@ -75,24 +77,26 @@ test('init (dashboard on by default): runtime copied, hooks registered, lock lis
     }
     assert.deepEqual(readJson(repo, `${DASH}/config.json`), { port: 4690, tokensFile: null });
     const settings = readJson(repo, '.claude/settings.json');
-    assert.deepEqual(commandsOf(settings, 'SessionStart'), [SESSION_CMD]);
+    assert.deepEqual(commandsOf(settings, 'SessionStart'), [RESUME_CMD, SESSION_CMD]);
     assert.deepEqual(commandsOf(settings, 'SubagentStop'), [STOP_CMD]);
     assert.deepEqual(commandsOf(settings, 'PreToolUse'), [STEP_CMD]);
     assert.equal(settings.hooks.PreToolUse[0].matcher, 'Read|Skill');
     const lock = readJson(repo, '.claude/wavework.lock.json');
     assert.ok(Object.keys(lock.files).includes('wavework/dashboard/record.mjs'));
-    assert.equal(lock.hooks.length, 3);
+    assert.equal(lock.hooks.length, 4);
     // Record lines in the skills point at the installed recorder
     assert.match(readFileSync(join(repo, '.claude/skills/next-task-test/SKILL.md'), 'utf8'), /node \.claude\/wavework\/dashboard\/record\.mjs tests/);
   } finally { cleanup(parent); }
 });
 
-test('init with dashboard.enabled false: no runtime, no hooks, no Record lines', async () => {
+test('init with dashboard.enabled false: no runtime, no dashboard hooks, no Record lines', async () => {
   const { parent, repo } = namedRepo('quiet', { ...CONFIG, dashboard: { enabled: false } });
   try {
     assert.equal((await cli(['init'], repo)).code, 0);
     assert.equal(existsSync(join(repo, '.claude/wavework')), false);
-    assert.equal(existsSync(join(repo, '.claude/settings.json')), false);
+    const settings = readJson(repo, '.claude/settings.json');
+    assert.deepEqual(Object.keys(settings.hooks), ['SessionStart']);
+    assert.deepEqual(commandsOf(settings, 'SessionStart'), [RESUME_CMD]);
     assert.doesNotMatch(readFileSync(join(repo, '.claude/skills/next-task-test/SKILL.md'), 'utf8'), /record\.mjs/);
   } finally { cleanup(parent); }
 });
@@ -102,20 +106,20 @@ test('enabled -> disabled -> update removes the hooks and the unedited runtime f
   try {
     put(repo, '.claude/settings.json', JSON.stringify({ model: 'x', hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'bd prime' }] }] } }));
     assert.equal((await cli(['init'], repo)).code, 0);
-    assert.deepEqual(commandsOf(readJson(repo, '.claude/settings.json'), 'SessionStart'), ['bd prime', SESSION_CMD]);
+    assert.deepEqual(commandsOf(readJson(repo, '.claude/settings.json'), 'SessionStart'), ['bd prime', RESUME_CMD, SESSION_CMD]);
 
     writeConfig(repo, { ...CONFIG, dashboard: { enabled: false } });
     const r = await cli(['update'], repo);
     assert.equal(r.code, 0, r.stderr + r.stdout);
     const settings = readJson(repo, '.claude/settings.json');
     assert.equal(settings.model, 'x');
-    assert.deepEqual(commandsOf(settings, 'SessionStart'), ['bd prime']);
+    assert.deepEqual(commandsOf(settings, 'SessionStart'), ['bd prime', RESUME_CMD]);
     assert.deepEqual(settings.hooks.SubagentStop, undefined);
     assert.deepEqual(settings.hooks.PreToolUse, undefined);
     assert.equal(existsSync(join(repo, '.claude/wavework')), false, 'runtime and its empty dirs are gone');
     const lock = readJson(repo, '.claude/wavework.lock.json');
     assert.deepEqual(Object.keys(lock.files).filter((f) => f.startsWith('wavework/')), []);
-    assert.deepEqual(lock.hooks, []);
+    assert.equal(lock.hooks.length, 1, 'only the run-state hook is left');
     assert.doesNotMatch(readFileSync(join(repo, '.claude/skills/next-task-test/SKILL.md'), 'utf8'), /record\.mjs/);
   } finally { cleanup(parent); }
 });
@@ -131,7 +135,7 @@ test('disabling keeps a locally edited runtime file and reports it (exit 2)', as
     assert.match(r.stdout, /review\s+wavework\/dashboard\/pricing\.json: removed upstream but edited locally, kept/);
     assert.equal(readFileSync(join(repo, DASH, 'pricing.json'), 'utf8'), '{"mine":true}\n');
     assert.equal(existsSync(join(repo, DASH, 'server.mjs')), false);
-    assert.deepEqual(commandsOf(readJson(repo, '.claude/settings.json'), 'SessionStart'), []);
+    assert.deepEqual(commandsOf(readJson(repo, '.claude/settings.json'), 'SessionStart'), [RESUME_CMD]);
   } finally { cleanup(parent); }
 });
 
@@ -143,9 +147,9 @@ test('disabled -> enabled -> update adds the runtime and the hooks', async () =>
     const r = await cli(['update'], repo);
     assert.equal(r.code, 0, r.stderr);
     assert.ok(existsSync(join(repo, DASH, 'server.mjs')));
-    assert.deepEqual(commandsOf(readJson(repo, '.claude/settings.json'), 'SessionStart'), [SESSION_CMD]);
+    assert.deepEqual(commandsOf(readJson(repo, '.claude/settings.json'), 'SessionStart'), [RESUME_CMD, SESSION_CMD]);
     assert.match(readFileSync(join(repo, '.claude/skills/next-task-test/SKILL.md'), 'utf8'), /record\.mjs/);
-    assert.equal(readJson(repo, '.claude/wavework.lock.json').hooks.length, 3);
+    assert.equal(readJson(repo, '.claude/wavework.lock.json').hooks.length, 4);
   } finally { cleanup(parent); }
 });
 
@@ -182,7 +186,7 @@ test('not Shipir: init -> hooks -> record a run -> server returns it (other repo
   try {
     assert.equal((await cli(['init'], repo)).code, 0);
     const settings = readJson(repo, '.claude/settings.json');
-    assert.deepEqual(commandsOf(settings, 'SessionStart'), [SESSION_CMD]);
+    assert.deepEqual(commandsOf(settings, 'SessionStart'), [RESUME_CMD, SESSION_CMD]);
     assert.deepEqual(commandsOf(settings, 'SubagentStop'), [STOP_CMD]);
 
     // Record from a worktree-like cwd that has no node_modules: the runtime needs nothing but node.

@@ -33,6 +33,7 @@ function areaSection(area) {
     `- **Focused:** ${code(area.focused)}`,
     `- **Full:** ${code(area.full)}`,
   ];
+  if (area.affected) lines.push(`- **Affected:** ${code(area.affected)}`);
   if (area.lint) lines.push(`- **Lint:** ${code(area.lint)}`);
   if (area.build) lines.push(`- **Build:** ${code(area.build)}`);
   if (area.e2e) lines.push(`- **E2E:** ${code(area.e2e)}`);
@@ -86,12 +87,12 @@ function codeMapContext(config) {
   };
 }
 
-const AREA_KINDS = [['maven', /\bmvnw?\b/], ['vitest', /\bvitest\b/]];
+const AREA_KINDS = [['maven', /\bmvnw?\b/], ['vitest', /\bvitest\b/], ['pytest', /\bpytest\b/]];
 
 /**
  * One line per check area for the `AREAS` table of scripts/red-green-check.sh: `'name|kind|dir'`. The kind
- * (maven, vitest) is guessed from the area's focused command; anything else is `unsupported` and the script
- * prints `SKIP <name>: unsupported` for it.
+ * (maven, vitest, pytest) is guessed from the area's focused command; anything else is `unsupported`, which the script
+ * refines at run time (a Python project file makes it pytest, a playwright.config.* adds its e2e specs).
  */
 function redGreenAreas(checks) {
   return checks.map((a) => {
@@ -201,5 +202,8 @@ export function buildContext(config, options = {}) {
     hasGuards: (config.guards ?? []).length > 0,
     guardsList: guardsList(config.guards ?? []),
     stack: stackContext(config.stack),
+    hasAffected: checks.some((a) => a.affected),
+    backupPush: config.run.backupPush,
+    maxChildren: config.run.maxChildren,
   };
 }
