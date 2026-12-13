@@ -79,8 +79,9 @@ test('templateTargets rejects model names that are unsafe as file names', () => 
 test('renderTargets renders every target without leftovers (minimal config)', () => {
   const rendered = renderTargets(minimalConfig);
   assert.equal(rendered.length, templateTargets(minimalConfig).length);
+  const verbatim = new Set(templateTargets(minimalConfig).filter((t) => t.verbatim).map((t) => t.target));
   for (const r of rendered) {
-    if (r.target.startsWith(`${DASHBOARD_DIR}/`) && !r.target.endsWith('/config.json')) continue; // verbatim JavaScript/CSS, braces are fine
+    if (verbatim.has(r.target)) continue; // copied byte for byte (JavaScript/CSS): braces and `undefined` are fine
     assert.doesNotMatch(r.content, /\{\{|\}\}/, r.target);
     if (!r.target.endsWith('.sh')) assert.doesNotMatch(r.content, /\bundefined\b|\[object Object\]/, r.target); // scripts contain JS
     assert.ok(!r.content.includes('\r'), r.target);
@@ -166,10 +167,11 @@ test('red-green-check area table lists supported areas and marks others unsuppor
       { name: 'backend', dir: 'backend', whenPaths: ['backend/'], focused: "./backend/mvnw -f backend/pom.xml test -Dtest='x'", full: './backend/mvnw verify' },
       { name: 'frontend', dir: 'frontend', whenPaths: ['frontend/'], focused: 'pnpm vitest run <dirs>', full: 'pnpm test' },
       { name: 'tools', dir: 'tools', whenPaths: ['tools/'], focused: 'pytest', full: 'pytest' },
+      { name: 'infra', dir: 'infra', whenPaths: ['infra/'], focused: 'make check', full: 'make check' },
     ],
   });
   const ctx = buildContext(cfg);
-  assert.deepEqual(ctx.redGreenAreas.split('\n').map((l) => l.trim()), ["'backend|maven|backend'", "'frontend|vitest|frontend'", "'tools|unsupported|tools'"]);
+  assert.deepEqual(ctx.redGreenAreas.split('\n').map((l) => l.trim()), ["'backend|maven|backend'", "'frontend|vitest|frontend'", "'tools|pytest|tools'", "'infra|unsupported|infra'"]);
 });
 
 test('red-green-check area table rejects names or dirs it cannot represent', () => {

@@ -450,3 +450,28 @@ test('stack: optional; up, e2e, down and whenPaths all required', () => {
   assert.match(errorOf(minimal({ stack: { ...s, whenPaths: ['/abs/'] } })), /stack\.whenPaths\[0\]: must be relative/);
   assert.match(errorOf(minimal({ stack: 'up' })), /stack: expected an object/);
 });
+
+test('run: backupPush (default true) and maxChildren (default 15, 1 to 500)', () => {
+  assert.deepEqual(validateConfig(minimal()).run, { backupPush: true, maxChildren: 15 });
+  assert.deepEqual(validateConfig(minimal({ run: { backupPush: false } })).run, { backupPush: false, maxChildren: 15 });
+  assert.equal(validateConfig(minimal({ run: { maxChildren: 40 } })).run.maxChildren, 40);
+  assert.match(errorOf(minimal({ run: { maxChildren: 0 } })), /run\.maxChildren: expected an integer from 1 to 500, got 0/);
+  assert.match(errorOf(minimal({ run: { maxChildren: 2.5 } })), /run\.maxChildren: expected an integer/);
+  assert.match(errorOf(minimal({ run: { backupPush: 'yes' } })), /run\.backupPush: expected a boolean/);
+  assert.match(errorOf(minimal({ run: { parallel: 3 } })), /run\.parallel: unknown key/);
+});
+
+test('checks: optional affected command', () => {
+  const area = { name: 'app', dir: '.', whenPaths: ['src/'], focused: 'f', full: 'F', affected: 'pnpm vitest related --run $WAVEWORK_CHANGED' };
+  assert.equal(validateConfig(minimal({ checks: [area] })).checks[0].affected, area.affected);
+  assert.equal('affected' in validateConfig(minimal()).checks[0], false);
+  assert.match(errorOf(minimal({ checks: [{ ...area, affected: '' }] })), /checks\[0\]\.affected: /);
+});
+
+test('review lens whenPaths: prefixes, or "<folder>/**/*.<ext>" and "**/*.<ext>" globs', () => {
+  const lens = (whenPaths) => minimal({ review: { lenses: [{ name: 'ui', checklist: 'c', whenPaths }] } });
+  assert.deepEqual(validateConfig(lens(['src/**/*.tsx', '**/*.css', 'web/'])).review.lenses[0].whenPaths, ['src/**/*.tsx', '**/*.css', 'web/']);
+  assert.match(errorOf(lens(['src/*.tsx'])), /whenPaths\[0\]: expected a path prefix, "<folder>\/\*\*\/\*\.<ext>" or "\*\*\/\*\.<ext>"/);
+  assert.match(errorOf(lens(['../x/**/*.tsx'])), /whenPaths\[0\]: must not contain \.\. segments/);
+  assert.match(errorOf(lens(['/abs/**/*.tsx'])), /whenPaths\[0\]: must be relative/);
+});

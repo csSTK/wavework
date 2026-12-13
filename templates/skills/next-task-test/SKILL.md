@@ -21,6 +21,10 @@ If the argument is `full`, run the **Full** command of every changed area (same 
 - When a changed path starts with one of {{stack.paths}}, also run the **Real stack** suite (below) after the area commands, and report it as its own line `stack: <passed>/<failed>`. A real-stack test that fails while the e2e specs with the faked API for the same flow pass: add "real-stack only: the faked API may have drifted from the real one".
 {{/if}}
 
+{{#if hasAffected}}
+If the argument is `affected` with a list of files: for each area of those files that has an **Affected** command, run that command with `WAVEWORK_CHANGED` set to the files, one per line (`WAVEWORK_CHANGED="$(printf '%s\n' <files>)" <command>`); an area without one runs its **Focused** command. The orchestrator uses it to re-verify a child and after a rebase.
+
+{{/if}}
 {{checksSection}}
 
 {{#if hasLint}}
@@ -29,7 +33,7 @@ When an area lists a **Lint** command, also run its **Lint** command with the fo
 {{/if}}
 Run the **Full** command of an area instead of the focused one if its build or dependency manifests, shared configuration or shared test infrastructure changed. {{rulesFile}} may list more files whose change should force the **Full** command; follow it.
 
-If a check needs a service that isn't running (a container runtime, a database), report that. Don't skip the tests.
+If a check needs a service that isn't running (a container runtime, a database), report that. Don't skip the tests. A run that passes while it skipped tests because a database or service is not configured did not test them: report it as not run (with the skip count), never as passed.
 
 {{#if hasE2e}}
 E2E commands run as part of their area. Run the focused e2e spec for the changed feature, and the whole e2e command if shared code or fixtures changed. See `next-task-e2e` for the conventions.

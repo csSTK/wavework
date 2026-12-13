@@ -8,6 +8,7 @@ The pipeline works like this:
 - **Independent review in lenses.** Fresh, read-only sub-agents review every task's diff in parallel, one per lens (code always; security, UI and UX when they apply), against the bead's acceptance criteria and the project's rules. A must-fix caused by the bead itself goes back to planning instead of to the implementer.
 - **Red before green.** Tests are written first, and `red-green-check.sh` checks that new tests fail on the old code.
 - **Findings backlog.** Problems found outside a task's scope are filed as beads under a few standing epics, so they can be run later with the same pipeline.
+- **Nothing lost when a run stops.** The run's plan and progress live on disk, the branch is pushed as a backup after each wave, and a blocked task doesn't hold back the others: the finished ones land, the blocked one's work is saved for the next run. Questions park only their task, and a run can go unattended.
 
 **Status: 0.1.0, first release. Expect changes before 1.0.** The commands below describe the CLI as released.
 
@@ -49,9 +50,9 @@ For each file `init` would write that already exists: identical content is kept 
 
 - `.claude/skills/`: the 20 skills (`next-task`, `next-task-*`, `text-to-task`, `bug-to-task`, `findings-triage`, `retro`, `pr-review`, `watch-ci`)
 - `.claude/agents/implementer-<model>.md`: one implementer agent per model in the config (the default config gives `implementer-sonnet` and `implementer-haiku`)
-- `.claude/scripts/red-green-check.sh` and its test, `.claude/scripts/run-lock.mjs` (one run per epic or bead set at a time), plus `.claude/scripts/code-map-check.mjs` with a folder code map
+- `.claude/scripts/red-green-check.sh` and its test, `.claude/scripts/run-lock.mjs` (one run per epic or bead set at a time), `.claude/scripts/run-state.mjs` (the run's state on disk, the check before the push, the result of the run), plus `.claude/scripts/code-map-check.mjs` with a folder code map
 - `.claude/wavework/dashboard/`: the pipeline dashboard (with `dashboard.enabled`, the default)
-- `.claude/settings.json`: the dashboard's three hooks, merged into your settings without touching other entries
+- `.claude/settings.json`: a SessionStart hook that points a restarted session at its unfinished run, plus the dashboard's three hooks, merged into your settings without touching other entries
 - `.claude/wavework.json`: your configuration (never overwritten)
 - `.claude/wavework.lock.json`: the hashes of what wavework wrote (see [docs/lock.md](docs/lock.md))
 
@@ -61,7 +62,7 @@ Commit `.claude/`, including the lock file and the dashboard runtime. Each run w
 
 Start these from Claude Code:
 
-- `/next-task <epic-id>`: implements a whole beads epic end to end and pushes it to the base branch.
+- `/next-task <epic-id>`: implements a whole beads epic end to end, pushes it to the base branch and watches CI (`--no-watch-ci` skips that). Children that get stuck are parked with their reason or question while the rest lands; rerun the same command to continue. `--unattended` is for runs nobody watches, such as a CI job: see [docs/unattended.md](docs/unattended.md).
 - `/next-task-beads <id> [<id> ...]`: the same for individual beads (tasks, bugs, chores, findings), without an epic.
 - `/next-task-batch <epic-id> <epic-id> ...`: runs `/next-task` for several epics one after another, ordered by their dependencies, and watches CI once at the end.
 - `/text-to-task`: turns a free-text feature request into an epic with child tasks, asking questions first when the request is too vague. For large requests (or with `--council`) a council of three independent sub-agents (architect, skeptic, test critic) critiques the breakdown before any bead is created; `--no-council` skips it.
@@ -91,6 +92,8 @@ The configuration is `.claude/wavework.json`. It names the base branch, the test
 ```
 
 Optional `codeMap` points the agents at a map of the codebase: a single file (`"path": "docs/CODE_MAP.md"`) or, for larger repositories, a folder with an `index.md` and one short-entry file per module (`"path": "docs/code-map"`, optional `maxDescription`, default 160). The folder layout also installs a checker, `.claude/scripts/code-map-check.mjs`, that `next-task-finish` runs before committing. Optional `tracker.idPrefix` names your bead ID prefix for it.
+
+`run` sets the limits of one run: `backupPush` (default `true`) pushes the run branch to origin after each wave, `maxChildren` (default 15) caps the children one run takes on, so a big epic lands in several runs. Each check area may name an `affected` command that runs only the tests affected by a list of files, used to re-verify a task.
 
 Two optional parts guard the push. `guards` are your own pre-push checks, such as clashing migration versions, run after the last rebase ([docs/guards.md](docs/guards.md) has recipes for Flyway, Alembic, API snapshots and case collisions). `stack` starts your real backend and database for end-to-end tests without a faked API: each epic gets a real-stack journey test, and the final gate runs the suite ([docs/real-stack.md](docs/real-stack.md)).
 

@@ -19,8 +19,14 @@ const LOCK_FORMAT = 1;
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** Optional features whose hooks (`features.<name>` in hooks.json) the config switches on. */
-export const enabledFeatures = (config) => (config.dashboard?.enabled ? ['dashboard'] : []);
+/**
+ * Optional features whose hooks (`features.<name>` in hooks.json) the config switches on. `runState` (the SessionStart
+ * hook that points a restarted session at its unfinished run) is on for Claude Code; Codex reads no settings.json.
+ */
+export const enabledFeatures = (config) => [
+  ...(config.target === 'codex' ? [] : ['runState']),
+  ...(config.dashboard?.enabled ? ['dashboard'] : []),
+];
 
 /** Hook definitions: injected object, or templates/settings/hooks.json of the package; feature hooks only when the config enables them. */
 export function loadHookDefs(injected, config) {
