@@ -19,9 +19,18 @@
 +     --title="<epic title from the table>" --labels fcat:<slug> \
 -   bd create --type=epic --priority=<2 for security/bugs, 3 for tests/quality> \
 -     --title="Findings: <Category name>" --labels fcat:<slug> \
+@@ -49 +50 @@
++3. **File the finding, then move it under the epic.** Two commands, never `bd create --parent`: that numbers the bead `<epic>.<n>` per clone, so two runs working at the same time give the same ID to different findings.
+-3. **File the finding under it:**
 @@ -52 +53 @@
-+   bd create --title="<short claim>" --type=<bug|chore> --priority=<1-3> \
++   ID=$(bd create --silent --title="<short claim>" --type=<bug|chore> --priority=<1-3> \
 -   bd create --title="<short claim>" --type=<bug|chore> --priority=<0-4> \
+@@ -54 +55 @@
+-     --parent <epic-id> \
+@@ -57 +57 @@
++     --acceptance="<testable: how we know it's fixed, including the test that proves it>") \
++     && bd update "$ID" --parent <epic-id> && echo "$ID"
+-     --acceptance="<testable: how we know it's fixed, including the test that proves it>"
 @@ -60 +61 @@
 +   - `bug` for wrong behaviour, `chore` for quality. Priority: 1 security or data loss, 2 user-visible bug, 3 quality (4 is not filed, see above).
 +   - `model:` by the Model Policy in CLAUDE.md. When unsure, `sonnet`:
@@ -30,6 +39,6 @@
 -   - `bug` for wrong behaviour, `chore` for quality. Priority: 1 security or data loss, 2 user-visible bug, 3 quality, 4 nice to have.
 -   - `model:` by the Model Policy in CLAUDE.md: `haiku` for small, well-specified, low-risk fixes; `sonnet` for everything else and anything touching auth, permissions, remote host access or the audit log. When unsure, `sonnet`.
 @@ -63 +66 @@
-+4. **Share them at once:** after filing a batch, `timeout 120 bd dolt push` (rejected because another clone pushed first: `bd dolt pull` once and push again; still failing: report it, never force). Another clone filing findings later then sees these and doesn't create its own under the same IDs.
++4. **Share them at once:** after filing a batch, `node .claude/scripts/beads-sync.mjs push` from the main checkout (it merges what other clones pushed first). If it fails, report it and go on, never force. Other clones then see these findings and don't file them again.
 +5. **Don't fix it here** and don't widen the running task. Findings never block the run, except priority 1: report those to the user at once (in the report; mid-run, never ask).
 -4. **Don't fix it here** and don't widen the running task. Findings never block the run, except priority 1: report those to the user at once.

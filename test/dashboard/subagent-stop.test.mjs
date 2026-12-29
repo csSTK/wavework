@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordEvent } from '../../templates/dashboard/record.mjs';
+import { summarizeTranscript } from '../../templates/dashboard/hooks/subagent-stop.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOOK = path.join(here, '..', '..', 'templates', 'dashboard', 'hooks', 'subagent-stop.mjs');
@@ -213,4 +214,16 @@ test('role is read from a `Role:` line of the first prompt; none without one', (
   assert.equal(reviewer.role, 'review-security');
   assert.equal(reviewer.bead, 'x-1');
   assert.equal('role' in implementer, false, 'only a line of its own counts, and only in the first prompt');
+});
+
+test('duration starts at the agent\'s own prompt, not at older queued messages of the parent session', () => {
+  const at = (s) => new Date(Date.UTC(2026, 11, 28, 15, 0, s)).toISOString();
+  const lines = [
+    { type: 'attachment', timestamp: at(0), attachment: { type: 'queued_command', prompt: 'an earlier message' } },
+    { type: 'user', timestamp: at(1400), message: { content: 'Role: implement\nImplement bead x-1.2 in worktree /w' } },
+    { type: 'assistant', timestamp: at(1460), message: { id: 'm1', model: 'claude-sonnet-5-6', usage: { input_tokens: 1, output_tokens: 1 } } },
+  ];
+  const { fields } = summarizeTranscript(lines.map((l) => JSON.stringify(l)).join('\n'));
+  assert.equal(fields.durationMs, 60_000);
+  assert.equal(fields.bead, 'x-1.2');
 });
