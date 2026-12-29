@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-29
+
+From an analysis of 199 Taskpod tasks and 96 local runs: runs working at the same time gave the same bead ID to different findings (105 IDs in one repository, 41 in another), which broke the beads sync and lost findings, and full gates stopped finished work for tests that were already broken on the base branch.
+
+### Added
+
+- **`.claude/scripts/beads-sync.mjs`** (always installed) replaces the bare `bd dolt pull` and `bd dolt push` in every skill. When two clones gave one ID to different beads, this clone's bead gets a new ID, with its labels, dependencies and mentions, and the sync goes on; before, the pull stopped with a merge conflict. When both sides changed the same bead and only bookkeeping differs (in progress here, closed there), it is merged too; if text, labels or links would be lost it stops (exit 3), and a `bd` older than the database is named as such (exit 4, `needs_env`).
+- `next-task-deps` checks that the lint command, the tools of the full gate and the outside hosts a task needs work, before anything is implemented.
+
+### Changed
+
+- **Findings get their own random ID:** `next-task-findings` creates the bead first and moves it under its category epic afterwards. `bd create --parent` numbers per clone, which caused the collisions.
+- **Full gate, base rule:** a test that fails twice is run once on the base branch. If it fails there with the same error, the gate is `BASE RED`: the test is filed and the run lands. Anything else still stops the run.
+
+### Fixed
+
+- Dashboard: an agent's duration starts at its own prompt. Messages queued in the parent session made about one in five agents look longer than their run.
+
 ## [0.11.0] - 2026-12-13
 
 Changes from an analysis of every recorded run in four repositories. The biggest costs were finished work lost when a run stopped before its single push, one blocked task holding back a whole epic, restarted sessions waiting for "continue", and mid-run questions stalling runs for hours.
@@ -189,7 +207,8 @@ Without `guards` and `stack` the rendered skills are unchanged.
 - Pipeline dashboard: `init`/`update` install the recorder, hooks, server and UI into `.claude/wavework/dashboard/` (committed, works in worktrees without `node_modules`) and register its `SessionStart`/`SubagentStop` hooks while `dashboard.enabled`; `dashboard.port` and `dashboard.tokensFile` in the config; `wavework dashboard` starts the server; the skills' `Record:` lines follow the config; neutral default theme; disabling removes its hooks and unedited runtime files on `update` (`docs/dashboard.md`).
 - README: install, daily use, configuration, upgrading, and dashboard. `scripts/smoke.sh` runs the README commands against the packed package in CI (`smoke` job), and `test/readme.test.mjs` fails when a README command has no smoke step or test.
 
-[Unreleased]: https://github.com/csSTK/wavework/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/csSTK/wavework/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/csSTK/wavework/releases/tag/v0.12.0
 [0.11.0]: https://github.com/csSTK/wavework/releases/tag/v0.11.0
 [0.10.0]: https://github.com/csSTK/wavework/releases/tag/v0.10.0
 [0.9.0]: https://github.com/csSTK/wavework/releases/tag/v0.9.0

@@ -74,6 +74,7 @@ The golden diffs below change accordingly; each skill's bullets marked (0.11.0) 
 
 ## next-task-branch
 
+- (0.12.0) Step 3 pulls with `beads-sync.mjs`, which resolves ID collisions itself; exit 4 (old `bd`) ends the run `needs_env`.
 - (0.11.0) A held lock or a failed `bd dolt pull` ends the run with a result (`needs_decision`, `stopped`); the pull has a timeout and the step lists the recovery for a diverged beads database (from the Rumbo recoveries of 2026-12-03 to 12-06) for the user to run. "Pushed, not closed" jumps to `next-task-finish` step 8. Unattended runs never ask whether to resume.
 - (0.8.0) New step 2 locks the unit with `.claude/scripts/run-lock.mjs` (exit 3: another run holds it, stop; `--force` only after the user confirms), so the later steps are renumbered 3–6; a resume still locks. Without it two sessions on one epic both "resumed" into the same worktree. The resume also detects a run that pushed but stopped before closing its beads ("pushed, not closed"). The report names the lock token.
 - Step 3 (was 2) also runs `bd dolt pull` in the main checkout before the branch is created and stops on a failed or conflicting pull. Each clone has its own beads database and they only meet through `bd dolt push`/`pull`; without the pull a second clone plans and creates IDs against a stale database (seen in Rumbo: 123 issues lost, 36 colliding IDs).
@@ -86,6 +87,7 @@ The golden diffs below change accordingly; each skill's bullets marked (0.11.0) 
 
 ## next-task-deps
 
+- (0.12.0) New last section: check that lint, the tools of the full gate and needed outside hosts work before implementing (Taskpod: finished branches stopped at a gate the sandbox could not run).
 - Per-ecosystem commands (`pnpm install --frozen-lockfile`, `pnpm update`, Maven versions plugin, Spring Boot parent) replaced by neutral steps; areas listed from `checks`, verify commands from `checks[].full`. See limitations.
 - Description no longer says "backend and frontend".
 - New sentence: CLAUDE.md gives the project's dependency-update commands and what to leave alone; follow it.
@@ -100,6 +102,7 @@ The golden diffs below change accordingly; each skill's bullets marked (0.11.0) 
 
 ## next-task-findings
 
+- (0.12.0) A finding is created without `--parent` and then moved under its epic with `bd update --parent`: numbered children are counted per clone, so parallel runs gave one ID to different findings (Rumbo: 105 IDs, Tally: 41).
 - (0.11.0) Dedupe also by file path; notes with `--append-notes` (`--notes` replaced the earlier notes); priority 4 and nits are not filed but listed in the report; a batch of findings is pushed with `bd dolt push` at once, so another clone doesn't reuse its IDs.
 - (0.5.0) Step 1 also searches closed beads for a failing or flaky test and files a "regressed, see <id>" finding with raised priority (Shipir: ContainerLogServiceIntegrationTest "fixed" three times, five test classes filed twice).
 - No reference to `BACKLOG.md`, and "CLAUDE.md requires beads for all tracking" became "findings are tracked in beads like all other work".
@@ -110,6 +113,7 @@ The golden diffs below change accordingly; each skill's bullets marked (0.11.0) 
 
 ## next-task-finish
 
+- (0.12.0) Step 3 has a base rule: a test that also fails on the base branch with the same error is filed and does not stop the push (`BASE RED`; Tally: finished epics held back by tests already red on `dev`). Step 8 pushes the beads with `beads-sync.mjs`.
 - (0.11.0) Reordered: rebase, branch review (before the gate), full gate once, findings, docs, `run-state.mjs verify`, push, close the landed beads (`bd close --reason`), clean up, `RS end`. A partial landing reviews and closes only the committed children and keeps the epic open. The backup branch is updated after a rebase and deleted after the push.
 - (0.8.0) Beads close **after** the push (new step 6, was step 4 before the docs), so a stopped or abandoned run never leaves beads closed whose code didn't land; docs are step 4, the push step 5. The `.beads/issues.jsonl` snapshot in the docs commit therefore shows the run's beads still in progress until the next run's export. Every stop releases the run lock; cleanup (step 7) releases it last.
 - (0.5.0) Step 2: the full gate runs in a sub-agent with a short fixed report, plus a flaky rule (rerun only the failing tests once; a flake in code the branch didn't touch is filed and the run continues, anything else stops). Shipir: 12 of 13 checked dev CI failures were flakes; Rumbo: the orchestrator pushed past a red gate it called a flake. The branch review uses the lenses and stops on `spec` items.
@@ -177,6 +181,7 @@ The golden diffs below change accordingly; each skill's bullets marked (0.11.0) 
 
 ## text-to-task
 
+- (0.12.0) Pulls and pushes the beads with `beads-sync.mjs`. Children keep `--parent`: a new epic belongs to one clone.
 - (0.11.0) **Size:** an epic needs several runs above `run.maxChildren` children; larger requests become several chained epics, never sub-epics.
 - Planning model comes from `models.planning` (was "Opus" and `/model opus`).
 - Context reading: "Working Rules, Model Policy, Architecture, Security, Database & Flyway" became "the working rules, model policy, architecture and security sections"; the `CODE_MAP.md` grep only with `codeMap`; "Read the open decisions in HANDOFF.md" became "Read the project's list of open decisions, if it has one (CLAUDE.md says where)".

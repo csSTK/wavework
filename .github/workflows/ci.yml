@@ -25,6 +25,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
+      # test/beads-sync.test.mjs runs against the real bd and is skipped without it.
+      - name: Install bd
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bd.tgz" https://github.com/gastownhall/beads/releases/download/v1.4.2/beads_1.4.2_linux_amd64.tar.gz
+          echo "14b7d8edd3c45a1799f45bdfdfcf1a57dd85a83ec05432d9bcc8f4eb434d676b  $RUNNER_TEMP/bd.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/bd" && tar -xzf "$RUNNER_TEMP/bd.tgz" -C "$RUNNER_TEMP/bd" bd
+          echo "$RUNNER_TEMP/bd" >> "$GITHUB_PATH"
       - run: npm test
 
   smoke:

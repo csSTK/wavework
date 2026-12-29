@@ -87,6 +87,7 @@ assert_file \
   .claude/agents/implementer-haiku.md \
   .claude/scripts/red-green-check.sh \
   .claude/scripts/run-lock.mjs \
+  .claude/scripts/beads-sync.mjs \
   .claude/wavework/dashboard/server.mjs \
   .claude/wavework/dashboard/config.json \
   .claude/settings.json
