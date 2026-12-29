@@ -64,7 +64,7 @@ Every run ends with `.claude/scripts/run-state.mjs end`, which writes `<git comm
 
 ## Recovering a diverged beads database
 
-Each clone has its own beads database; they meet only through `bd dolt push`/`pull`. When a pull fails with merge conflicts (`issues`, `dependencies`, `child_counters`), the run stops before it creates or closes any bead (`stopped`, "beads diverged"). Recover by hand, never from a run:
+Each clone has its own beads database; they meet only through `bd dolt push`/`pull`, which the skills call through `node .claude/scripts/beads-sync.mjs push|pull`. When two clones gave the same ID to different beads, the script gives this clone's bead a new ID and goes on, so running `beads-sync.mjs pull` is the first thing to try on a clone that diverged. It also merges beads that differ only in status and assignee, and stops (exit 3) when text, labels or links of this clone would be lost; a run then stops before it creates or closes any bead (`stopped`, "beads diverged"). Recover by hand, never from a run:
 
 1. `bd export --all -o beads-before.jsonl` and copy `.beads/embeddeddolt` somewhere safe, then move it away.
 2. `bd bootstrap -y`: clones the shared state again.

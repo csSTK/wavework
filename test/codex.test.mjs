@@ -62,6 +62,7 @@ test('codex targets: skills in .agents/skills, TOML agents in .codex/agents, scr
     '.codex/agents/implementer-gpt-6.1-sol.toml',
     '.claude/scripts/red-green-check.sh',
     '.claude/scripts/red-green-check.test.sh',
+    '.claude/scripts/beads-sync.mjs',
     '.claude/scripts/run-lock.mjs',
     '.claude/scripts/run-state.mjs',
   ].sort();

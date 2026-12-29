@@ -409,3 +409,26 @@ test('stack: text-to-task plans one last e2e:real child; only it writes real-sta
   assert.match(rendered('next-task', fullContext), /or the `e2e:real` journey bead\), where/);
   assert.match(rendered('next-task-review', fullContext), /or the `e2e:real` journey bead\)/);
 });
+
+// ---------- beads that several clones create at once, and a gate that is red on the base branch ----------
+
+test('skills sync beads only through beads-sync.mjs, and findings are never created with --parent', () => {
+  for (const skill of SKILLS) {
+    const out = rendered(skill, minimalContext);
+    assert.doesNotMatch(out, /bd dolt pull/, skill);
+    // The one bare push left is the last step of the recovery a person runs by hand.
+    assert.equal((out.match(/bd dolt push/g) ?? []).length, skill === 'next-task-branch' ? 1 : 0, skill);
+  }
+  const findings = rendered('next-task-findings', minimalContext);
+  const command = /ID=\$\(bd create[\s\S]*?echo "\$ID"/.exec(findings)[0];
+  assert.doesNotMatch(command.split('bd update')[0], /--parent/);
+  assert.match(command, /bd update "\$ID" --parent <epic-id>/);
+});
+
+test('next-task-finish: only a test that fails the same way on the base branch lets a red gate through', () => {
+  const out = rendered('next-task-finish', minimalContext);
+  assert.match(out, /PASS \| FAIL \| FLAKY \| BASE RED/);
+  assert.match(out, /git worktree add --detach <temporary path> origin\/main/);
+  assert.match(out, /\*\*with the same error\*\*/);
+  assert.match(out, /one `FAIL` makes it `FAIL`/);
+});

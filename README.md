@@ -50,7 +50,7 @@ For each file `init` would write that already exists: identical content is kept 
 
 - `.claude/skills/`: the 20 skills (`next-task`, `next-task-*`, `text-to-task`, `bug-to-task`, `findings-triage`, `retro`, `pr-review`, `watch-ci`)
 - `.claude/agents/implementer-<model>.md`: one implementer agent per model in the config (the default config gives `implementer-sonnet` and `implementer-haiku`)
-- `.claude/scripts/red-green-check.sh` and its test, `.claude/scripts/run-lock.mjs` (one run per epic or bead set at a time), `.claude/scripts/run-state.mjs` (the run's state on disk, the check before the push, the result of the run), plus `.claude/scripts/code-map-check.mjs` with a folder code map
+- `.claude/scripts/red-green-check.sh` and its test, `.claude/scripts/run-lock.mjs` (one run per epic or bead set at a time), `.claude/scripts/run-state.mjs` (the run's state on disk, the check before the push, the result of the run), `.claude/scripts/beads-sync.mjs` (syncs the beads with other clones without losing any), plus `.claude/scripts/code-map-check.mjs` with a folder code map
 - `.claude/wavework/dashboard/`: the pipeline dashboard (with `dashboard.enabled`, the default)
 - `.claude/settings.json`: a SessionStart hook that points a restarted session at its unfinished run, plus the dashboard's three hooks, merged into your settings without touching other entries
 - `.claude/wavework.json`: your configuration (never overwritten)
